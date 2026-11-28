@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>VMS SECURE | Admin Portal</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap');
+    body { background-color: #0f172a; font-family: 'Inter', sans-serif; color: #f1f5f9; }
+    .slate-panel { background: #1e293b; border: 1px solid #3b82f6; }
+    .cyber-input { background: #0f172a !important; border: 1px solid #475569 !important; color: #fff !important; }
+  </style>
+</head>
+<body class="p-6">
+
+<nav class="mb-8 flex justify-between items-center">
+  <h1 class="text-2xl font-black text-white uppercase">VMS <span class="text-blue-400">ADMIN</span></h1>
+  <a href="/dashboard" class="bg-slate-800 text-blue-400 border border-blue-500/30 px-6 py-2 rounded-xl text-xs font-bold uppercase hover:bg-blue-600 hover:text-white transition-all">Back to Dashboard</a>
+</nav>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+  <div class="slate-panel p-8 rounded-3xl h-fit border-t-4 border-blue-500">
+    <h2 class="text-xl font-black mb-2 uppercase">Add New Officer</h2>
+    <p class="text-xs text-slate-500 mb-6">Register authorized personnel into the system.</p>
+
+    <form id="officerForm" class="space-y-4">
+      <div>
+        <label class="text-[10px] font-bold uppercase text-blue-400 ml-1">Full Name</label>
+        <input type="text" id="offName" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="e.g. Srinivas">
+      </div>
+      <div>
+        <label class="text-[10px] font-bold uppercase text-blue-400 ml-1">Badge / Employee ID</label>
+        <input type="text" id="offID" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="e.g. OFF-101">
+      </div>
+      <div>
+        <label class="text-[10px] font-bold uppercase text-blue-400 ml-1">Department</label>
+        <input type="text" id="offDept" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="e.g. Security">
+      </div>
+      <button type="button" onclick="addOfficer()" class="w-full bg-blue-600 py-4 rounded-xl font-bold uppercase text-sm mt-4 hover:bg-blue-500 transition-all shadow-lg shadow-blue-500/20">Save Officer</button>
+    </form>
+  </div>
+
+  <div class="lg:col-span-2 slate-panel rounded-3xl overflow-hidden flex flex-col">
+    <div class="p-6 border-b border-slate-700 bg-slate-800/40 flex justify-between items-center">
+      <h2 class="text-xl font-black uppercase">Officer Directory</h2>
+      <span id="officerCount" class="bg-blue-500/20 text-blue-400 px-3 py-1 rounded-full text-[10px] font-bold">0 Registered</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-left">
+        <thead class="bg-slate-800 text-[10px] font-bold uppercase text-slate-400">
+        <tr>
+          <th class="p-6">Officer Name</th>
+          <th class="p-6">Employee ID</th>
+          <th class="p-6">Department</th>
+          <th class="p-6 text-right">Actions</th>
+        </tr>
+        </thead>
+        <tbody id="officerTableBody" class="divide-y divide-slate-700/50">
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+  async function addOfficer() {
+    const name = document.getElementById('offName').value;
+    const employeeId = document.getElementById('offID').value;
+    const department = document.getElementById('offDept').value;
+
+    if(!name || !employeeId) return Swal.fire('Error', 'Name and ID are required', 'error');
+
+    try {
+      const res = await fetch('/api/officers/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, employeeId, department })
+      });
+
+      if(res.ok) {
+        Swal.fire({ icon: 'success', title: 'Officer Saved', background: '#1e293b', color: '#fff' });
+        document.getElementById('officerForm').reset();
+        refreshTable();
+      }
+    } catch(e) { Swal.fire('Error', 'Server connection failed', 'error'); }
+  }
+
+  async function refreshTable() {
+    const res = await fetch('/api/officers/list');
+    const data = await res.json();
+    document.getElementById('officerCount').innerText = `${data.length} Registered`;
+    document.getElementById('officerTableBody').innerHTML = data.map(off => `
+      <tr class="hover:bg-slate-800/30 transition-all">
+        <td class="p-6 font-bold text-blue-400">${off.name}</td>
+        <td class="p-6 text-sm font-mono text-slate-400">${off.employeeId}</td>
+        <td class="p-6 text-sm">${off.department || 'N/A'}</td>
+        <td class="p-6 text-right">
+          <button onclick="deleteOfficer(${off.id})" class="text-red-500 hover:text-red-400 text-xs font-bold uppercase">Delete</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function deleteOfficer(id) {
+    const result = await Swal.fire({
+      title: 'Remove Officer?',
+      text: "This officer will no longer appear in selection lists.",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#ef4444',
+      cancelButtonColor: '#334155',
+      confirmButtonText: 'Yes, delete'
+    });
+
+    if (result.isConfirmed) {
+      await fetch(`/api/officers/delete/${id}`, { method: 'DELETE' });
+      refreshTable();
+    }
+  }
+
+  window.onload = refreshTable;
+</script>
+</body>
+</html>

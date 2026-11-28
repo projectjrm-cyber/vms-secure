@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visitor Access Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 flex items-center justify-center min-h-screen">
+<div class="bg-white p-8 rounded-2xl shadow-xl max-w-md w-full text-center">
+    <h1 class="text-2xl font-bold text-slate-800 mb-2">Security Checkpoint</h1>
+    <p class="text-slate-500 mb-8">Verification in progress...</p>
+
+    <div id="statusBox" class="p-6 rounded-xl border-2 border-dashed border-amber-200 bg-amber-50 transition-all duration-700">
+        <div id="statusIcon" class="text-4xl mb-4 text-amber-500">⏳</div>
+        <h2 id="visitorName" class="text-xl font-semibold text-slate-700">Waiting...</h2>
+        <p id="statusText" class="uppercase tracking-widest font-bold text-amber-600 mt-2">Pending Approval</p>
+    </div>
+
+    <div class="mt-8 text-sm text-slate-400">
+        ID: <span id="idNumber">----</span>
+    </div>
+</div>
+
+<audio id="successSound" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" preload="auto"></audio>
+
+<script>
+        let lastStatus = "PENDING"; // Tracks previous state to trigger sound once
+
+        async function checkStatus() {
+            try {
+                // Fetches the latest visitor data from your API
+                const response = await fetch('/visitors');
+                const visitors = await response.json();
+
+                if (visitors.length > 0) {
+                    const latest = visitors[visitors.length - 1];
+                    const currentStatus = latest.status;
+
+                    document.getElementById('visitorName').innerText = latest.visitorName;
+                    document.getElementById('idNumber').innerText = latest.idProofNumber;
+
+                    const box = document.getElementById('statusBox');
+                    const text = document.getElementById('statusText');
+                    const icon = document.getElementById('statusIcon');
+
+                    // Sound Logic: Play ONLY when changing from PENDING to APPROVED
+                    if (currentStatus === 'APPROVED' && lastStatus === 'PENDING') {
+                        document.getElementById('successSound').play().catch(e => console.log("Sound blocked by browser until user interacts."));
+                    }
+
+                    // Update UI based on status
+                    if (currentStatus === 'APPROVED') {
+                        box.className = "p-6 rounded-xl border-2 border-green-500 bg-green-50 shadow-2xl scale-105 transition-all duration-700";
+                        text.className = "uppercase tracking-widest font-bold text-green-600 mt-2";
+                        text.innerText = "Access Granted";
+                        icon.innerText = "✅";
+                    } else if (currentStatus === 'REJECTED') {
+                        box.className = "p-6 rounded-xl border-2 border-red-500 bg-red-50";
+                        text.className = "uppercase tracking-widest font-bold text-red-600 mt-2";
+                        text.innerText = "Access Denied";
+                        icon.innerText = "❌";
+                    }
+
+                    lastStatus = currentStatus; // Store status for the next check
+                }
+            } catch (err) {
+                console.error("Connection error to backend:", err);
+            }
+        }
+
+        // Polls the server every 3 seconds
+        setInterval(checkStatus, 3000);
+        checkStatus();
+    </script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VMS SECURE | Identity Access</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
+    :root { --panda-black: #2d3436; }
+
+    body {
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Poppins', sans-serif;
+      background: linear-gradient(45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+      background-size: 400% 400%;
+      animation: gradientBG 15s ease infinite;
+      overflow: hidden;
+    }
+
+    @keyframes gradientBG {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.75);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    }
+
+    .panda-layer {
+      position: absolute; top: 30px; left: 25%; transform: translateX(-50%);
+      transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 50;
+    }
+    .container.right-panel-active .panda-layer { left: 75%; }
+    .panda-face {
+      width: 100px; height: 90px; background: #fff; border: 4px solid var(--panda-black);
+      border-radius: 50% 50% 45% 45%; position: relative; margin: auto;
+    }
+    .eye-patch { width: 30px; height: 40px; background: var(--panda-black); border-radius: 50%; position: absolute; top: 18px; }
+    .left-patch { left: 12px; } .right-patch { right: 12px; }
+    .pupil { width: 8px; height: 8px; background: white; border-radius: 50%; position: absolute; top: 12px; left: 10px; }
+    .hand { width: 35px; height: 35px; background: var(--panda-black); border-radius: 50%; position: absolute; top: 75px; transition: 0.4s ease; }
+    .left-hand { left: 5px; } .right-hand { right: 5px; }
+    .hide-eyes .left-hand { transform: translateY(-65px) translateX(25px); }
+    .hide-eyes .right-hand { transform: translateY(-65px) translateX(-25px); }
+
+    .panel { width: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px; padding-top: 140px; }
+    .overlay-panel {
+      position: absolute; right: 0; width: 50%; height: 100%;
+      background: linear-gradient(to bottom right, #6366f1, #d946ef); color: #fff;
+      display: flex; justify-content: center; align-items: center;
+      flex-direction: column; transition: transform 0.6s ease; z-index: 10; text-align: center;
+    }
+    .container.right-panel-active .overlay-panel { transform: translateX(-100%); }
+  </style>
+</head>
+<body>
+
+<div class="container glass-panel w-[900px] h-[550px] rounded-[32px] relative overflow-hidden flex" id="container">
+
+    <div class="panda-layer" id="panda">
+        <div class="hand left-hand"></div><div class="hand right-hand"></div>
+        <div class="panda-face">
+            <div class="eye-patch left-patch"><div class="pupil"></div></div>
+            <div class="eye-patch right-patch"><div class="pupil"></div></div>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h2 class="text-2xl font-black text-slate-800 mb-4 tracking-tight uppercase">Sign In</h2>
+        <input type="text" id="loginUser" placeholder="Username" class="w-full p-4 mb-3 bg-white/60 border border-white rounded-2xl outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all font-bold">
+        <div class="relative w-full">
+            <input type="password" id="loginPass" placeholder="Password" class="pass-input w-full p-4 mb-4 bg-white/60 border border-white rounded-2xl outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all font-bold">
+            <i class="fa-solid fa-eye-slash absolute right-5 top-5 cursor-pointer text-slate-400 toggle-password"></i>
+        </div>
+        <button onclick="handleLogin()" class="w-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-black py-4 rounded-2xl shadow-xl hover:shadow-indigo-200 transition-all active:scale-95 uppercase tracking-widest">Access System</button>
+    </div>
+
+    <div class="panel">
+        <h2 class="text-2xl font-black text-slate-800 mb-4 tracking-tight uppercase">Register</h2>
+        <input type="text" id="regUser" placeholder="Username" class="w-full p-3 mb-2 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
+        <input type="text" id="regMobile" placeholder="Mobile Number" class="w-full p-3 mb-2 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
+        <input type="text" id="regFullName" placeholder="Full Name" class="w-full p-3 mb-2 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
+        <div class="relative w-full">
+            <input type="password" id="regPass" placeholder="Password" class="pass-input w-full p-3 mb-4 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
+            <i class="fa-solid fa-eye-slash absolute right-4 top-4 cursor-pointer text-slate-400 toggle-password"></i>
+        </div>
+        <button onclick="handleRegister()" class="w-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-black py-4 rounded-2xl shadow-xl hover:shadow-indigo-200 transition-all active:scale-95 uppercase tracking-widest">Create Account</button>
+    </div>
+
+    <div class="overlay-panel px-10">
+        <h2 class="text-4xl font-black text-white tracking-tighter">VMS <span class="font-light">SECURE</span></h2>
+        <p class="text-[10px] font-black uppercase tracking-[0.3em] mt-2 opacity-80">Visitor Management Protocol</p>
+        <div class="w-12 h-1 bg-white/30 my-6 rounded-full"></div>
+        <button id="toggleBtn" class="border-2 border-white/50 hover:border-white text-white px-8 py-2 rounded-full font-black text-xs transition-all uppercase tracking-widest bg-white/10 backdrop-blur-sm">Switch Form</button>
+    </div>
+</div>
+
+<script>
+  const container = document.getElementById('container');
+  const toggleBtn = document.getElementById('toggleBtn');
+  const panda = document.getElementById('panda');
+  const pupils = document.querySelectorAll('.pupil');
+
+  toggleBtn.addEventListener('click', () => container.classList.toggle("right-panel-active"));
+
+  async function handleRegister() {
+    const username = document.getElementById('regUser').value.trim();
+    const mobile = document.getElementById('regMobile').value.trim();
+    const password = document.getElementById('regPass').value;
+    const fullName = document.getElementById('regFullName').value.trim();
+
+    if (!username || !mobile || !password) return Swal.fire('Missing Data', 'Fill all mandatory fields.', 'warning');
+
+    try {
+      const res = await fetch('/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, mobile, password, fullName })
+      });
+      if (res.ok) {
+        Swal.fire('Success', 'Account created!', 'success');
+        container.classList.remove("right-panel-active");
+      } else {
+        const err = await res.json();
+        Swal.fire('Error', err.message || 'Registration failed', 'error');
+      }
+    } catch (e) { Swal.fire('Error', 'Server Sync Lost', 'error'); }
+  }
+
+  /* UPDATED LOGIN HANDLER TO CAPTURE ROLES */
+  async function handleLogin() {
+    const username = document.getElementById('loginUser').value.trim();
+    const password = document.getElementById('loginPass').value;
+
+    if (!username || !password) return Swal.fire('Error', 'Credentials required', 'warning');
+
+    Swal.fire({ title: 'Establishing Link...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+    try {
+      const res = await fetch('/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+
+      const data = await res.json();
+
+      if (res.ok && data.status === 'success') {
+        // STORE ALL BACKEND DATA
+        sessionStorage.setItem('isLoggedIn', 'true');
+        sessionStorage.setItem('userId', data.userId);
+        sessionStorage.setItem('userName', data.userName);
+        sessionStorage.setItem('userRole', data.role); // Crucial: Captures "ADMIN" or "RECEPTIONIST"
+
+        Swal.fire({
+            icon: 'success',
+            title: 'Access Granted',
+            text: data.message,
+            timer: 1500,
+            showConfirmButton: false
+        }).then(() => {
+            window.location.href = '/dashboard';
+        });
+      } else {
+        Swal.fire('Denied', data.message || 'Invalid Credentials', 'error');
+      }
+    } catch (e) {
+        Swal.fire('Error', 'Server Connection Failed', 'error');
+        console.error(e);
+    }
+  }
+
+  // Panda Pupil Tracking
+  document.addEventListener('mousemove', (e) => {
+    pupils.forEach(pupil => {
+      const rect = pupil.getBoundingClientRect();
+      const x = rect.left + rect.width/2;
+      const y = rect.top + rect.height/2;
+      const angle = Math.atan2(e.pageY - y, e.pageX - x);
+      pupil.style.transform = `translate(${Math.cos(angle)*6}px, ${Math.sin(angle)*6}px)`;
+    });
+  });
+
+  // Password Reveal/Hide Panda Logic
+  document.querySelectorAll('.pass-input').forEach(input => {
+    input.addEventListener('focus', () => { if(input.type === 'password') panda.classList.add('hide-eyes'); });
+    input.addEventListener('blur', () => panda.classList.remove('hide-eyes'));
+  });
+
+  document.querySelectorAll('.toggle-password').forEach(icon => {
+    icon.addEventListener('click', () => {
+      const input = icon.previousElementSibling;
+      input.type = input.type === 'password' ? 'text' : 'password';
+      icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash');
+    });
+  });
+</script>
+</body>
+</html>
