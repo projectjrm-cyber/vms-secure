@@ -9,6 +9,7 @@ import com.vms.entity.Officer;
 import com.vms.entity.Visitor;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
@@ -22,7 +23,9 @@ public class WhatsAppService {
     private final TwilioConfig twilioConfig;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    private static final String TEMPLATE_SID = "HX6b0a349a68157d69c199df52da9c22c6";
+    @Value("${twilio.template_sid:HX556233983c6c61ab4fc762a16c46b111}")
+    private String templateSid;
+
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     @Autowired
@@ -126,7 +129,7 @@ public class WhatsAppService {
                             new PhoneNumber(twilioConfig.getWhatsappNumber()),
                             "New Visitor Request"
                     )
-                    .setContentSid(TEMPLATE_SID)
+                    .setContentSid(templateSid)
                     .setContentVariables(variablesJson)
                     .create();
 
