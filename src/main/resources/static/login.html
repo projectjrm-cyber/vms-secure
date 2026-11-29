@@ -1,119 +1,409 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>VMS SECURE | Identity Access</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap');
-    :root { --panda-black: #2d3436; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VMS Secure | Sign in</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <style>
+    :root {
+      overflow: hidden;
+      font-family: Inter, system-ui, sans-serif;
+      color: #081850;
+      background: #031344;
+      --navy: #071b60;
+      --gold: #ffca28;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
 
     body {
-      margin: 0;
       height: 100vh;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      font-family: 'Poppins', sans-serif;
-      background: linear-gradient(45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
-      background-size: 400% 400%;
-      animation: gradientBG 15s ease infinite;
+      height: 100dvh;
+      margin: 0;
+      display: grid;
+      grid-template-rows: minmax(0, 1fr);
+      place-items: center;
+      isolation: isolate;
       overflow: hidden;
+      position: relative;
+      padding: clamp(10px, 4dvh, 44px) clamp(12px, 5vw, 64px);
+      background:
+        radial-gradient(ellipse at 78% 57%, #0355ab 0%, transparent 54%),
+        radial-gradient(ellipse at 13% 80%, #17277e 0%, transparent 55%),
+        linear-gradient(135deg, #031344, #062a77 60%, #04113c);
     }
 
-    @keyframes gradientBG {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      width: 96%;
+      height: 24%;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    body::before {
+      bottom: -10%;
+      left: -20%;
+      transform: rotate(12deg);
+      border-top: 4px solid var(--gold);
+      background: linear-gradient(#0153b6, #02143e 60%);
+      box-shadow: 0 -7px 23px #ffc53185, inset 0 9px 22px #00befa;
+    }
+    body::after {
+      bottom: -9%;
+      right: -20%;
+      transform: rotate(-13deg);
+      border-top: 5px solid #ffe387;
+      background: linear-gradient(#0061cc, #031947 58%);
+      box-shadow: 0 -8px 24px #ffc53199, inset 0 7px 20px #00c4ff;
     }
 
-    .glass-panel {
-      background: rgba(255, 255, 255, 0.75);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border: 1px solid rgba(255, 255, 255, 0.4);
-      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+    .access-card {
+      display: grid;
+      grid-template-columns: 1.06fr 1fr;
+      width: min(100%, 1160px);
+      height: min(100%, 690px);
+      min-height: 0;
+      grid-template-rows: minmax(0, 1fr);
+      overflow: hidden;
+      border: 2px solid #f3f8ff;
+      border-radius: clamp(24px, 4vw, 52px);
+      background: radial-gradient(ellipse at 65% 45%, #eef3ff, #c2d1f9 72%, #aebfeb);
+      box-shadow: 0 0 28px #00b9ffb0, 0 24px 60px #000d39bc, inset 0 0 18px #fff;
     }
 
-    .panda-layer {
-      position: absolute; top: 30px; left: 25%; transform: translateX(-50%);
-      transition: all 0.6s cubic-bezier(0.68, -0.55, 0.265, 1.55); z-index: 50;
+    .brand {
+      position: relative;
+      min-width: 0;
+      color: #fff;
     }
-    .container.right-panel-active .panda-layer { left: 75%; }
-    .panda-face {
-      width: 100px; height: 90px; background: #fff; border: 4px solid var(--panda-black);
-      border-radius: 50% 50% 45% 45%; position: relative; margin: auto;
+    .brand-artwork {
+      position: absolute;
+      inset: 0 -14% 0 0;
+      overflow: hidden;
+      clip-path: polygon(0 0, 100% 0, 87% 8%, 81% 17%, 78% 25%, 78% 34%, 81% 46%, 85% 60%, 87% 73%, 85% 85%, 80% 94%, 74% 100%, 0 100%);
     }
-    .eye-patch { width: 30px; height: 40px; background: var(--panda-black); border-radius: 50%; position: absolute; top: 18px; }
-    .left-patch { left: 12px; } .right-patch { right: 12px; }
-    .pupil { width: 8px; height: 8px; background: white; border-radius: 50%; position: absolute; top: 12px; left: 10px; }
-    .hand { width: 35px; height: 35px; background: var(--panda-black); border-radius: 50%; position: absolute; top: 75px; transition: 0.4s ease; }
-    .left-hand { left: 5px; } .right-hand { right: 5px; }
-    .hide-eyes .left-hand { transform: translateY(-65px) translateX(25px); }
-    .hide-eyes .right-hand { transform: translateY(-65px) translateX(-25px); }
+    @supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
+      .brand-artwork {
+        clip-path: shape(from 0 0, line to 100% 0, curve to 78% 26% with 85% 4% / 78% 15%, curve to 87% 73% with 76% 40% / 88% 57%, curve to 74% 100% with 86% 86% / 81% 95%, line to 0 100%, close);
+      }
+    }
+    .brand-artwork::before {
+      content: "";
+      position: absolute;
+      /* The screenshot region runs from (230, 92) to (945, 830). */
+      inset: -12.47% auto auto -32.17%;
+      width: 233.57%;
+      height: 127.51%;
+      background: url("./images/login-building-reference.png") center / 100% 100% no-repeat;
+    }
+    @media (min-width: 721px) {
+      .brand-copy {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+    .brand img {
+      display: block;
+      width: clamp(64px, min(11vw, 18dvh), 148px);
+      aspect-ratio: 1;
+      object-fit: contain;
+      margin: 0 auto 15px;
+      filter: drop-shadow(0 7px 6px #0008);
+    }
+    .brand h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 3.35rem); font-weight: 800; line-height: 1.05; }
+    .brand h1 strong { color: var(--gold); }
+    .brand p { margin: 9px 0 0; font-size: clamp(.95rem, 1.9vw, 1.45rem); font-weight: 600; }
+    .brand p::after {
+      content: "";
+      display: block;
+      width: 72px;
+      height: 5px;
+      margin: 18px auto 0;
+      border-radius: 99px;
+      background: var(--gold);
+    }
 
-    .panel { width: 50%; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 40px; padding-top: 140px; }
-    .overlay-panel {
-      position: absolute; right: 0; width: 50%; height: 100%;
-      background: linear-gradient(to bottom right, #6366f1, #d946ef); color: #fff;
-      display: flex; justify-content: center; align-items: center;
-      flex-direction: column; transition: transform 0.6s ease; z-index: 10; text-align: center;
+    .access-panel {
+      min-width: 0;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      position: relative;
+      padding: clamp(12px, 3dvh, 40px) clamp(20px, 3.4vw, 52px) clamp(12px, 3dvh, 40px) clamp(14px, 2.6vw, 42px);
     }
-    .container.right-panel-active .overlay-panel { transform: translateX(-100%); }
+    .access-panel-inner {
+      width: 100%;
+      margin-block: auto;
+    }
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      max-width: 375px;
+      margin: 0 auto clamp(12px, 4dvh, 32px);
+      padding: 2px;
+      border: 1px solid #a9b4d9;
+      border-radius: 99px;
+      background: #f7f9ff;
+      box-shadow: 0 6px 14px #112b7340;
+    }
+    .mode-switch button {
+      min-height: 47px;
+      border: 0;
+      border-radius: 99px;
+      background: transparent;
+      color: var(--navy);
+      font-weight: 700;
+    }
+    .mode-switch button[aria-pressed="true"] {
+      background: linear-gradient(#0750ce, #061452);
+      color: #fff;
+    }
+
+    h2 { margin: 0 0 7px; text-align: center; font-size: clamp(1.9rem, 4vw, 3.05rem); font-weight: 800; line-height: 1; text-transform: uppercase; }
+    .form-description { margin: 0 0 clamp(12px, 3dvh, 27px); text-align: center; font-size: clamp(.95rem, 2vw, 1.17rem); font-weight: 500; }
+    form { display: grid; gap: 13px; }
+    .field { display: grid; gap: 6px; }
+    label { font-size: .875rem; font-weight: 700; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    input, button { font: inherit; }
+    input {
+      width: 100%;
+      min-height: 49px;
+      padding: 12px 17px;
+      border: 1px solid #fff9;
+      border-radius: 18px;
+      background: linear-gradient(125deg, #f8faff, #e9efff);
+      box-shadow: 0 5px 10px #23479722;
+      color: inherit;
+    }
+    #signIn input { min-height: 56px; }
+    input::placeholder { color: #475784; }
+    button { cursor: pointer; }
+    :is(input, button):focus-visible { outline: 2px solid #0750ce; outline-offset: 3px; }
+    .password-field { position: relative; }
+    .password-field input { padding-right: 74px; }
+    .password-toggle {
+      position: absolute;
+      inset: 5px 7px 5px auto;
+      min-width: 58px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--navy);
+      font-size: .8125rem;
+      font-weight: 700;
+    }
+    .password-toggle:hover { background: #dbe6ff; }
+    .submit {
+      min-height: 55px;
+      margin-top: 12px;
+      border: 1px solid #fff9;
+      border-radius: 99px;
+      background: linear-gradient(110deg, #ffbc00, #ffe47c);
+      box-shadow: 0 5px 12px #142c7750;
+      color: var(--navy);
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    #signIn .submit { margin-top: 23px; }
+    .submit:hover { background: linear-gradient(110deg, #ffc82b, #fff0ad); }
+    .submit span { margin-right: .45em; font-size: 1.25em; }
+    .form-switch { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin: 22px 0 0; font-size: .925rem; }
+    .form-switch button {
+      padding: 4px 0;
+      border: 0;
+      background: transparent;
+      color: #003ba7;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .access-panel:has(#register:not([hidden])) .mode-switch { margin-bottom: 14px; }
+    #register h2 { font-size: clamp(1.45rem, 3.5vw, 2.45rem); }
+    #register form { gap: 8px; }
+    #register .field { gap: 4px; }
+    #register input { min-height: 44px; padding-block: 8px; }
+    #register .submit { min-height: 44px; margin-top: 7px; }
+    #register .form-switch { margin-top: 10px; }
+
+    @media (max-height: 720px) {
+      .mode-switch button { min-height: 42px; }
+      form { gap: 9px; }
+      .field { gap: 4px; }
+      input, #signIn input { min-height: 44px; padding-block: 8px; }
+      .submit { min-height: 44px; margin-top: 7px; }
+      #signIn .submit { margin-top: 12px; }
+      .form-switch { margin-top: 12px; }
+    }
+
+    @media (max-width: 720px) {
+      .access-card {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+        height: min(100%, 680px);
+        max-width: 540px;
+      }
+      .brand {
+        isolation: isolate;
+        border-bottom: 3px solid var(--gold);
+        background: linear-gradient(110deg, #0744a9, #041c56 72%);
+      }
+      .brand-copy {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 10px;
+        padding: 12px 14px;
+      }
+      .brand-artwork {
+        z-index: -1;
+        inset: 0 0 0 auto;
+        width: 35%;
+        clip-path: none;
+        mask-image: linear-gradient(90deg, transparent, #000 72%);
+      }
+      .brand-artwork::before {
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        background-size: 329% auto;
+        background-position: 20.7% 75%;
+      }
+      .brand img { grid-row: span 2; width: clamp(42px, 10vw, 66px); margin: 0; }
+      .brand h1 { align-self: end; font-size: clamp(1.35rem, 5vw, 2rem); }
+      .brand p { align-self: start; margin-top: 4px; font-size: clamp(.75rem, 3vw, .96rem); }
+      .brand p::after { display: none; }
+      .access-panel { padding: 14px clamp(14px, 5vw, 32px); }
+      h2 { font-size: clamp(1.55rem, 7vw, 2.2rem); }
+      input { font-size: 16px; }
+    }
   </style>
 </head>
 <body>
-
-<div class="container glass-panel w-[900px] h-[550px] rounded-[32px] relative overflow-hidden flex" id="container">
-
-    <div class="panda-layer" id="panda">
-        <div class="hand left-hand"></div><div class="hand right-hand"></div>
-        <div class="panda-face">
-            <div class="eye-patch left-patch"><div class="pupil"></div></div>
-            <div class="eye-patch right-patch"><div class="pupil"></div></div>
-        </div>
+<main class="access-card">
+  <header class="brand">
+    <div class="brand-artwork" aria-hidden="true"></div>
+    <div class="brand-copy">
+      <img src="./images/bengaluru-police-badge.png" alt="Bengaluru City Police badge">
+      <h1>VMS <strong>SECURE</strong></h1>
+      <p>Visitor Management System</p>
     </div>
+  </header>
 
-    <div class="panel">
-        <h2 class="text-2xl font-black text-slate-800 mb-4 tracking-tight uppercase">Sign In</h2>
-        <input type="text" id="loginUser" placeholder="Username" class="w-full p-4 mb-3 bg-white/60 border border-white rounded-2xl outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all font-bold">
-        <div class="relative w-full">
-            <input type="password" id="loginPass" placeholder="Password" class="pass-input w-full p-4 mb-4 bg-white/60 border border-white rounded-2xl outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all font-bold">
-            <i class="fa-solid fa-eye-slash absolute right-5 top-5 cursor-pointer text-slate-400 toggle-password"></i>
-        </div>
-        <button onclick="handleLogin()" class="w-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-black py-4 rounded-2xl shadow-xl hover:shadow-indigo-200 transition-all active:scale-95 uppercase tracking-widest">Access System</button>
-    </div>
+  <div class="access-panel">
+    <div class="access-panel-inner">
+      <div class="mode-switch" role="group" aria-label="Account access">
+        <button type="button" id="signInTab" aria-controls="signIn" aria-pressed="true">Sign In</button>
+        <button type="button" id="registerTab" aria-controls="register" aria-pressed="false">Register</button>
+      </div>
+      <section id="signIn" aria-labelledby="signInTitle">
+        <h2 id="signInTitle">Sign in</h2>
+        <p class="form-description">Access Visitor Management System</p>
+        <form id="loginForm">
+          <div class="field">
+            <label class="visually-hidden" for="loginUser">Username</label>
+            <input id="loginUser" placeholder="Username" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label class="visually-hidden" for="loginPass">Password</label>
+            <div class="password-field">
+              <input type="password" id="loginPass" placeholder="Password" autocomplete="current-password" required>
+              <button type="button" class="password-toggle" aria-controls="loginPass" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button class="submit"><span aria-hidden="true">&rarr;</span> Access system</button>
+        </form>
+        <p class="form-switch">New user? <button type="button" id="showRegister">Register here</button></p>
+      </section>
 
-    <div class="panel">
-        <h2 class="text-2xl font-black text-slate-800 mb-4 tracking-tight uppercase">Register</h2>
-        <input type="text" id="regUser" placeholder="Username" class="w-full p-3 mb-2 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
-        <input type="text" id="regMobile" placeholder="Mobile Number" class="w-full p-3 mb-2 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
-        <input type="text" id="regFullName" placeholder="Full Name" class="w-full p-3 mb-2 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
-        <div class="relative w-full">
-            <input type="password" id="regPass" placeholder="Password" class="pass-input w-full p-3 mb-4 bg-white/60 border border-white rounded-xl font-bold outline-none focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all">
-            <i class="fa-solid fa-eye-slash absolute right-4 top-4 cursor-pointer text-slate-400 toggle-password"></i>
-        </div>
-        <button onclick="handleRegister()" class="w-full bg-gradient-to-r from-indigo-600 to-fuchsia-600 text-white font-black py-4 rounded-2xl shadow-xl hover:shadow-indigo-200 transition-all active:scale-95 uppercase tracking-widest">Create Account</button>
+      <section id="register" aria-labelledby="registerTitle" hidden>
+        <h2 id="registerTitle">Create an account</h2>
+        <form id="registerForm">
+          <div class="field">
+            <label for="regUser">Username</label>
+            <input id="regUser" autocomplete="username" required>
+          </div>
+          <div class="field">
+            <label for="regMobile">Mobile number</label>
+            <input type="tel" id="regMobile" autocomplete="tel" required>
+          </div>
+          <div class="field">
+            <label for="regFullName">Full name (optional)</label>
+            <input id="regFullName" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="regPass">Password</label>
+            <div class="password-field">
+              <input type="password" id="regPass" autocomplete="new-password" required>
+              <button type="button" class="password-toggle" aria-controls="regPass" aria-label="Show password">Show</button>
+            </div>
+          </div>
+          <button class="submit">Create account</button>
+        </form>
+        <p class="form-switch">Already have an account? <button type="button" id="showSignIn">Sign in</button></p>
+      </section>
     </div>
-
-    <div class="overlay-panel px-10">
-        <h2 class="text-4xl font-black text-white tracking-tighter">VMS <span class="font-light">SECURE</span></h2>
-        <p class="text-[10px] font-black uppercase tracking-[0.3em] mt-2 opacity-80">Visitor Management Protocol</p>
-        <div class="w-12 h-1 bg-white/30 my-6 rounded-full"></div>
-        <button id="toggleBtn" class="border-2 border-white/50 hover:border-white text-white px-8 py-2 rounded-full font-black text-xs transition-all uppercase tracking-widest bg-white/10 backdrop-blur-sm">Switch Form</button>
-    </div>
-</div>
+  </div>
+</main>
 
 <script>
-  const container = document.getElementById('container');
-  const toggleBtn = document.getElementById('toggleBtn');
-  const panda = document.getElementById('panda');
-  const pupils = document.querySelectorAll('.pupil');
+  const signIn = document.getElementById('signIn');
+  const register = document.getElementById('register');
 
-  toggleBtn.addEventListener('click', () => container.classList.toggle("right-panel-active"));
+  const signInTab = document.getElementById('signInTab');
+  const registerTab = document.getElementById('registerTab');
+
+  function showForm(showRegistration) {
+    signInTab.setAttribute('aria-pressed', String(!showRegistration));
+    registerTab.setAttribute('aria-pressed', String(showRegistration));
+    signIn.hidden = showRegistration;
+    register.hidden = !showRegistration;
+    document.getElementById(showRegistration ? 'regUser' : 'loginUser').focus({ preventScroll: true });
+  }
+
+  signInTab.addEventListener('click', () => showForm(false));
+  registerTab.addEventListener('click', () => showForm(true));
+  document.getElementById('showRegister').addEventListener('click', () => showForm(true));
+  document.getElementById('showSignIn').addEventListener('click', () => showForm(false));
+
+  document.getElementById('loginForm').addEventListener('submit', event => {
+    event.preventDefault();
+    handleLogin();
+  });
+
+  document.getElementById('registerForm').addEventListener('submit', event => {
+    event.preventDefault();
+    handleRegister();
+  });
+
+  document.querySelectorAll('.password-toggle').forEach(button => {
+    button.addEventListener('click', () => {
+      const input = document.getElementById(button.getAttribute('aria-controls'));
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      button.textContent = reveal ? 'Hide' : 'Show';
+      button.setAttribute('aria-label', reveal ? 'Hide password' : 'Show password');
+    });
+  });
 
   async function handleRegister() {
     const username = document.getElementById('regUser').value.trim();
@@ -130,8 +420,8 @@
         body: JSON.stringify({ username, mobile, password, fullName })
       });
       if (res.ok) {
-        Swal.fire('Success', 'Account created!', 'success');
-        container.classList.remove("right-panel-active");
+        await Swal.fire('Success', 'Account created!', 'success');
+        showForm(false);
       } else {
         const err = await res.json();
         Swal.fire('Error', err.message || 'Registration failed', 'error');
@@ -139,7 +429,6 @@
     } catch (e) { Swal.fire('Error', 'Server Sync Lost', 'error'); }
   }
 
-  /* UPDATED LOGIN HANDLER TO CAPTURE ROLES */
   async function handleLogin() {
     const username = document.getElementById('loginUser').value.trim();
     const password = document.getElementById('loginPass').value;
@@ -182,30 +471,6 @@
     }
   }
 
-  // Panda Pupil Tracking
-  document.addEventListener('mousemove', (e) => {
-    pupils.forEach(pupil => {
-      const rect = pupil.getBoundingClientRect();
-      const x = rect.left + rect.width/2;
-      const y = rect.top + rect.height/2;
-      const angle = Math.atan2(e.pageY - y, e.pageX - x);
-      pupil.style.transform = `translate(${Math.cos(angle)*6}px, ${Math.sin(angle)*6}px)`;
-    });
-  });
-
-  // Password Reveal/Hide Panda Logic
-  document.querySelectorAll('.pass-input').forEach(input => {
-    input.addEventListener('focus', () => { if(input.type === 'password') panda.classList.add('hide-eyes'); });
-    input.addEventListener('blur', () => panda.classList.remove('hide-eyes'));
-  });
-
-  document.querySelectorAll('.toggle-password').forEach(icon => {
-    icon.addEventListener('click', () => {
-      const input = icon.previousElementSibling;
-      input.type = input.type === 'password' ? 'text' : 'password';
-      icon.classList.toggle('fa-eye'); icon.classList.toggle('fa-eye-slash');
-    });
-  });
 </script>
 </body>
 </html>
