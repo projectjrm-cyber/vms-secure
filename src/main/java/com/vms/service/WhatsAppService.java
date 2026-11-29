@@ -7,6 +7,7 @@ import com.twilio.type.PhoneNumber;
 import com.vms.config.TwilioConfig;
 import com.vms.entity.Officer;
 import com.vms.entity.Visitor;
+import com.vms.repository.VisitorRepository;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -15,42 +16,47 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
 public class WhatsAppService {
 
     private final TwilioConfig twilioConfig;
+    private final VisitorRepository visitorRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Value("${twilio.template_sid:HX556233983c6c61ab4fc762a16c46b111}")
+    @Value("${twilio.template_sid}")
     private String templateSid;
+    private boolean messagingConfigured;
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     @Autowired
-    public WhatsAppService(TwilioConfig twilioConfig) {
+    public WhatsAppService(TwilioConfig twilioConfig, VisitorRepository visitorRepository) {
         this.twilioConfig = twilioConfig;
+        this.visitorRepository = visitorRepository;
     }
 
     @PostConstruct
     public void initTwilio() {
-        Twilio.init(twilioConfig.getAccountSid(), twilioConfig.getAuthToken());
+        messagingConfigured = !twilioConfig.getAccountSid().isBlank()
+                && !twilioConfig.getAuthToken().isBlank()
+                && !twilioConfig.getWhatsappNumber().isBlank()
+                && !templateSid.isBlank();
+        if (messagingConfigured) {
+            Twilio.init(twilioConfig.getAccountSid(), twilioConfig.getAuthToken());
+        }
     }
 
-    /**
-     * Logic for sending notifications to the Officer and their PA (if assigned) when a visitor arrives.
-     */
     public Map<String, String> notifyOfficerAndPA(Visitor visitor, Officer officer, String publicBaseUrl) {
         Map<String, String> sids = new HashMap<>();
 
-        // 1. Send to Officer
         if (officer.getMobileNumber() != null) {
             String officerSid = sendVisitorNotification(visitor, publicBaseUrl, officer.getMobileNumber());
             if (officerSid != null) sids.put("OFFICER", officerSid);
         }
 
-        // 2. Send to PA if they exist
         if (officer.isHasPA() && officer.getPaMobileNumber() != null) {
             String paSid = sendVisitorNotification(visitor, publicBaseUrl, officer.getPaMobileNumber());
             if (paSid != null) sids.put("PA", paSid);
@@ -60,9 +66,6 @@ public class WhatsAppService {
         return sids;
     }
 
-    /**
-     * Notify both Officer and PA when a decision is made (APPROVED, REJECTED, or MEET_PA).
-     */
     public void notifyStatusChange(Visitor visitor, Officer officer, String decision) {
         String statusEmoji;
         String statusDisplay;
@@ -88,26 +91,26 @@ public class WhatsAppService {
                 extraNote + "\n" +
                 "Actioned by: " + (visitor.getHandledBy() != null ? visitor.getHandledBy() : "Officer " + officer.getName());
 
-        // Notify Officer (Confirmation)
         sendWhatsApp(officer.getMobileNumber(), messageText);
 
-        // Notify PA (Sync)
         if (officer.isHasPA() && officer.getPaMobileNumber() != null) {
             sendWhatsApp(officer.getPaMobileNumber(), messageText);
             System.out.println("PA notified of " + statusDisplay + " decision for visitor " + visitor.getId());
         }
     }
 
-    /**
-     * Core method to send a single WhatsApp Template message with Visit History & Police Station details.
-     */
     public String sendVisitorNotification(Visitor visitor, String publicBaseUrl, String mobile) {
+        if (!messagingConfigured || Officer.DEMO_MOBILE_NUMBER.equals(mobile)) {
+            return null;
+        }
+
         int prevVisits = visitor.getPreviousVisitCount() != null ? visitor.getPreviousVisitCount() : 0;
         int currentVisit = visitor.getCurrentVisitNumber() != null ? visitor.getCurrentVisitNumber() : 1;
         String visitDateStr = (visitor.getVisitDate() != null ? visitor.getVisitDate() : LocalDate.now())
                 .format(DATE_FORMATTER);
         String policeStation = safeText(visitor.getPoliceStation());
         String idLast4 = safeText(visitor.getIdProofLast4() != null ? visitor.getIdProofLast4() : visitor.getIdNumber());
+        String lastVisitDateStr = getLastVisitDate(visitor);
 
         Map<String, String> variables = new HashMap<>();
         variables.put("1", visitor.getFullName());
@@ -118,6 +121,7 @@ public class WhatsAppService {
         variables.put("6", formatOrdinal(currentVisit) + " Visit");
         variables.put("7", visitDateStr);
         variables.put("8", idLast4);
+        variables.put("9", lastVisitDateStr);
 
         try {
             String variablesJson = objectMapper.writeValueAsString(variables);
@@ -145,6 +149,7 @@ public class WhatsAppService {
                     "Purpose: " + visitor.getPurpose() + "\n" +
                     "ID Proof (Last 4): " + idLast4 + "\n" +
                     "Previous Visits: " + prevVisits + "\n" +
+                    "Last Visit Date: " + lastVisitDateStr + "\n" +
                     "Current Visit: " + formatOrdinal(currentVisit) + " Visit\n" +
                     "Visit Date: " + visitDateStr + "\n" +
                     "Visitor ID: " + visitor.getId() + "\n" +
@@ -154,7 +159,28 @@ public class WhatsAppService {
         }
     }
 
+    private String getLastVisitDate(Visitor currentVisitor) {
+        if (currentVisitor.getMobileNumber() == null) return "First Visit";
+        List<Visitor> pastVisits = visitorRepository.findByMobileNumberOrderByCheckInTimeDesc(currentVisitor.getMobileNumber());
+        for (Visitor v : pastVisits) {
+            if (currentVisitor.getId() != null && currentVisitor.getId().equals(v.getId())) {
+                continue;
+            }
+            if (v.getVisitDate() != null) {
+                return v.getVisitDate().format(DATE_FORMATTER);
+            }
+            if (v.getCheckInTime() != null) {
+                return v.getCheckInTime().toLocalDate().format(DATE_FORMATTER);
+            }
+        }
+        return "First Visit";
+    }
+
     public void sendWhatsApp(String toMobile, String messageText) {
+        if (!messagingConfigured || Officer.DEMO_MOBILE_NUMBER.equals(toMobile)) {
+            return;
+        }
+
         if (toMobile == null || toMobile.isEmpty()) return;
 
         try {

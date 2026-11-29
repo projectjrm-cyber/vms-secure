@@ -10,6 +10,8 @@ import java.util.Optional;
 public interface OfficerRepository extends JpaRepository<Officer, Long> {
     // Critical: This allows the WhatsApp service to find the phone number by name
     Officer findByName(String name);
+    boolean existsByName(String name);
+    boolean existsByEmployeeIdAndIdNot(String employeeId, Long id);
 
     Optional<Officer> findByMobileNumber(String mobileNumber);
 }

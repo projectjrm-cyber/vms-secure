@@ -55,6 +55,10 @@ public class WhatsAppController {
         Optional<Visitor> visitorOpt = visitorRepo.findById(id);
         if (visitorOpt.isPresent()) {
             Visitor visitor = visitorOpt.get();
+            if (visitor.getCheckOutTime() != null || visitor.getStatus() == VisitorStatus.COMPLETED
+                    || visitor.getStatus() == VisitorStatus.CHECKED_OUT) {
+                return "<p>This visitor has already checked out.</p>";
+            }
             visitor.setStatus(status);
             visitorRepo.save(visitor);
 

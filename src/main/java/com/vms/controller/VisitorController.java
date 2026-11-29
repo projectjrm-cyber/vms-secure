@@ -1,28 +1,26 @@
+
 package com.vms.controller;
 
-import com.vms.dto.DashboardSummaryDTO;
 import com.vms.entity.Officer;
 import com.vms.entity.Visitor;
 import com.vms.enums.VisitorStatus;
 import com.vms.repository.OfficerRepository;
 import com.vms.repository.VisitorRepository;
+import com.vms.service.DailyVisitorCheckout;
 import com.vms.service.WhatsAppService;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
-import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +29,8 @@ import java.util.Map;
 @RequestMapping("/api/visitors")
 public class VisitorController {
 
-    @Value("${file.upload-dir:E:/visitor-data}")
-    private String uploadDir;
+    private static final DateTimeFormatter DATE_FORMATTER =
+            DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     @Autowired
     private VisitorRepository visitorRepository;
@@ -43,237 +41,592 @@ public class VisitorController {
     @Autowired
     private WhatsAppService whatsAppService;
 
-    @Value("${vms.public-url}")
+    @Value("${vms.public-url:http://localhost:8080}")
     private String publicBaseUrl;
 
-    @PostMapping(value = "/entry", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<?> createVisitor(
-            @ModelAttribute Visitor visitor,
-            @RequestParam("contactPerson") String contactPerson,
-            @RequestParam("idType") String idType,
-            @RequestParam(value = "idProofLast4", required = false) String idProofLast4,
-            @RequestParam(value = "idNumber", required = false) String idNumber,
+
+    // ==========================================
+    // NORMALIZE MOBILE NUMBER
+    // ==========================================
+
+    private String normalizeMobile(String raw) {
+
+        if (raw == null) {
+            return "";
+        }
+
+        String digits = raw.replaceAll("\\D", "");
+
+        if (digits.length() == 10) {
+            return "+91" + digits;
+        }
+
+        if (digits.length() == 12 && digits.startsWith("91")) {
+            return "+" + digits;
+        }
+
+        return raw.trim();
+    }
+
+
+    // ==========================================
+    // EXTRACT LAST 10 DIGITS
+    // ==========================================
+
+    private String extractLast10(String raw) {
+
+        if (raw == null) {
+            return "";
+        }
+
+        String digits = raw.replaceAll("\\D", "");
+
+        return digits.length() >= 10
+                ? digits.substring(digits.length() - 10)
+                : digits;
+    }
+
+
+    // ==========================================
+    // REGISTER VISITOR
+    // ==========================================
+
+    @PostMapping("/entry")
+    public ResponseEntity<?> registerVisitor(
+
+            @RequestParam("fullName") String fullName,
+            @RequestParam("mobileNumber") String mobileNumber,
             @RequestParam("policeStation") String policeStation,
+            @RequestParam("contactPerson") String contactPerson,
+            @RequestParam("purpose") String purpose,
+            @RequestParam("idType") String idType,
+            @RequestParam("idProofLast4") String idProofLast4,
             @RequestParam("photo") MultipartFile photo,
-            @RequestParam(value = "idProof", required = false) MultipartFile idProof) throws IOException {
-
-        // 1. Validate ID Proof Last 4 Digits (Strictly 4 numeric digits)
-        String resolvedLast4 = (idProofLast4 != null && !idProofLast4.isBlank())
-                ? idProofLast4.trim()
-                : (idNumber != null ? idNumber.trim() : "");
-
-        if (!resolvedLast4.matches("^\\d{4}$")) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "ID proof must be exactly 4 numeric digits."));
+            @RequestParam(value = "idProof", required = false) MultipartFile idProof,
+            @SessionAttribute(name = AuthController.STAFF_NAME_SESSION_ATTRIBUTE, required = false)
+            String loggedBy) {
+        if (loggedBy == null || loggedBy.isBlank()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("error", "Your session has expired. Sign in again before registering a visitor."));
         }
-
-        // 2. Validate Police Station
-        String cleanPoliceStation = policeStation != null ? policeStation.trim() : "";
-        if (cleanPoliceStation.isEmpty()) {
-            return ResponseEntity.badRequest()
-                    .body(Map.of("error", "Police Station is required."));
-        }
-
-        // 3. Normalize Mobile Number & Calculate Historical Visit Counts from DB
-        String cleanMobile = visitor.getMobileNumber() != null ? visitor.getMobileNumber().trim() : "";
-        visitor.setMobileNumber(cleanMobile);
-
-        long priorVisits = cleanMobile.isEmpty() ? 0L : visitorRepository.countVisitsByMobileNumber(cleanMobile);
-        int previousVisitCount = (int) priorVisits;
-        int currentVisitNumber = previousVisitCount + 1;
-        int totalVisitCount = currentVisitNumber;
-
-        Path photoDir = Paths.get(uploadDir, "photos");
-        Path idProofDir = Paths.get(uploadDir, "idproofs");
-        if (!Files.exists(photoDir)) Files.createDirectories(photoDir);
-        if (!Files.exists(idProofDir)) Files.createDirectories(idProofDir);
-
-        visitor.setContactPerson(contactPerson);
-        visitor.setIdType(idType);
-        visitor.setIdProofLast4(resolvedLast4);
-        visitor.setIdNumber(resolvedLast4); // Keep synced with legacy column without storing full ID
-        visitor.setPoliceStation(cleanPoliceStation);
-
-        visitor.setPreviousVisitCount(previousVisitCount);
-        visitor.setCurrentVisitNumber(currentVisitNumber);
-        visitor.setTotalVisitCount(totalVisitCount);
-        visitor.setVisitDate(LocalDate.now());
-
-        String photoFilename = System.currentTimeMillis() + "_photo.jpg";
-        photo.transferTo(photoDir.resolve(photoFilename).toFile());
-        visitor.setPhotoPath("photos/" + photoFilename);
-
-        if (idProof != null && !idProof.isEmpty()) {
-            String idFilename = System.currentTimeMillis() + "_id.jpg";
-            idProof.transferTo(idProofDir.resolve(idFilename).toFile());
-            visitor.setIdProofPath("idproofs/" + idFilename);
-        }
-
-        visitor.setCheckInTime(LocalDateTime.now());
-        visitor.setStatus(VisitorStatus.PENDING);
-        visitor.setOfficerDecision("PENDING");
-
-        Visitor savedVisitor = visitorRepository.save(visitor);
 
         try {
-            Officer officer = officerRepository.findByName(contactPerson);
-            if (officer != null) {
-                Map<String, String> sids = whatsAppService.notifyOfficerAndPA(savedVisitor, officer, publicBaseUrl);
 
-                if (sids != null && !sids.isEmpty()) {
-                    String primarySid = sids.getOrDefault("OFFICER", sids.get("PA"));
-                    savedVisitor.setWhatsappMessageSid(primarySid);
+            // --------------------------------------
+            // VALIDATE MANDATORY FIELDS
+            // --------------------------------------
+
+            if (fullName == null || fullName.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Visitor name is required"));
+            }
+
+            if (mobileNumber == null || mobileNumber.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Mobile number is required"));
+            }
+
+            if (policeStation == null || policeStation.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Police station is required"));
+            }
+
+            if (contactPerson == null || contactPerson.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Contact person is required"));
+            }
+
+            if (purpose == null || purpose.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Purpose is required"));
+            }
+
+            if (idType == null || idType.trim().isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "ID type is required"));
+            }
+
+            // --------------------------------------
+            // NORMALIZE MOBILE NUMBER
+            // --------------------------------------
+
+            String cleanMobile = normalizeMobile(mobileNumber);
+
+            if (cleanMobile.isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Valid mobile number is required"));
+            }
+
+            // --------------------------------------
+            // VALIDATE ID LAST FOUR DIGITS
+            // --------------------------------------
+
+            String cleanLast4 = idProofLast4 != null
+                    ? idProofLast4.trim()
+                    : "";
+
+            if (!cleanLast4.matches("^\\d{4}$")) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of(
+                                "error",
+                                "ID Proof Last 4 Digits must be exactly 4 numeric digits"
+                        ));
+            }
+
+            // --------------------------------------
+            // VALIDATE UPLOADED FILES
+            // --------------------------------------
+
+            if (photo == null || photo.isEmpty()) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Visitor photo is required"));
+            }
+
+            String photoType = photo.getContentType();
+            boolean hasIdProof = idProof != null && !idProof.isEmpty();
+            String idProofType = hasIdProof ? idProof.getContentType() : null;
+
+            if (photoType == null || !photoType.startsWith("image/")) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "Please upload a valid visitor image"));
+            }
+
+            if (hasIdProof && (idProofType == null ||
+                    !(idProofType.startsWith("image/") ||
+                            idProofType.equalsIgnoreCase("application/pdf")))) {
+
+                return ResponseEntity.badRequest()
+                        .body(Map.of("error", "ID proof must be an image or PDF"));
+            }
+
+            // --------------------------------------
+            // CALCULATE VISIT HISTORY
+            // --------------------------------------
+
+            long priorVisits =
+                    visitorRepository.countByMobileNumber(cleanMobile);
+
+            int previousVisitCount = (int) priorVisits;
+
+            int currentVisitNumber = previousVisitCount + 1;
+
+            // --------------------------------------
+            // CREATE VISITOR
+            // --------------------------------------
+
+            Visitor visitor = new Visitor();
+
+            visitor.setFullName(fullName.trim());
+            visitor.setLoggedBy(loggedBy);
+            visitor.setMobileNumber(cleanMobile);
+
+            visitor.setPoliceStation(policeStation.trim());
+            visitor.setContactPerson(contactPerson.trim());
+            visitor.setPurpose(purpose.trim());
+
+            visitor.setIdType(idType.trim());
+            visitor.setIdProofLast4(cleanLast4);
+
+            // --------------------------------------
+            // STORE FILES DIRECTLY IN POSTGRESQL
+            // --------------------------------------
+
+            visitor.setPhotoData(photo.getBytes());
+            visitor.setPhotoContentType(photoType);
+            if (hasIdProof) {
+                visitor.setIdProofData(idProof.getBytes());
+                visitor.setIdProofContentType(idProofType);
+            }
+
+            // No filesystem storage
+
+            visitor.setPhotoPath(null);
+            visitor.setIdProofPath(null);
+
+            // --------------------------------------
+            // VISIT DETAILS
+            // --------------------------------------
+
+            visitor.setStatus(VisitorStatus.PENDING);
+
+            LocalDateTime checkIn = LocalDateTime.now(DailyVisitorCheckout.ZONE_ID);
+            visitor.setCheckInTime(checkIn);
+            visitor.setVisitDate(checkIn.toLocalDate());
+
+            visitor.setPreviousVisitCount(previousVisitCount);
+            visitor.setCurrentVisitNumber(currentVisitNumber);
+            visitor.setTotalVisitCount(currentVisitNumber);
+
+            // --------------------------------------
+            // SAVE VISITOR
+            // --------------------------------------
+
+            Visitor savedVisitor = visitorRepository.save(visitor);
+
+            // --------------------------------------
+            // NOTIFY OFFICER AND PA THROUGH WHATSAPP
+            // --------------------------------------
+
+            Officer officer =
+                    officerRepository.findByName(contactPerson.trim());
+
+            if (officer != null) {
+
+                Map<String, String> sids =
+                        whatsAppService.notifyOfficerAndPA(
+                                savedVisitor,
+                                officer,
+                                publicBaseUrl
+                        );
+
+                if (sids != null) {
+
+                    if (sids.containsKey("OFFICER")) {
+
+                        savedVisitor.setWhatsappMessageSid(
+                                sids.get("OFFICER")
+                        );
+                    }
+
+                    if (sids.containsKey("PA")) {
+
+                        savedVisitor.setPaWhatsappMessageSid(
+                                sids.get("PA")
+                        );
+                    }
+
                     visitorRepository.save(savedVisitor);
                 }
             }
-        } catch (Exception e) {
-            System.err.println("WhatsApp notification failed: " + e.getMessage());
-        }
 
-        return ResponseEntity.ok(savedVisitor);
+            return ResponseEntity.ok(savedVisitor);
+
+        } catch (IOException e) {
+
+            return ResponseEntity.internalServerError()
+                    .body(Map.of(
+                            "error",
+                            "File processing failed: " + e.getMessage()
+                    ));
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            return ResponseEntity.internalServerError()
+                    .body(Map.of(
+                            "error",
+                            "Entry failed: " + e.getMessage()
+                    ));
+        }
     }
 
-    /**
-     * Lookup previous visits and visit history for a visitor by mobile number.
-     */
-    @GetMapping("/history")
-    public ResponseEntity<Map<String, Object>> getVisitorHistory(@RequestParam("mobileNumber") String mobileNumber) {
-        String cleanMobile = mobileNumber != null ? mobileNumber.trim() : "";
-        List<Visitor> history = cleanMobile.isEmpty()
-                ? List.of()
-                : visitorRepository.findByMobileNumberOrderByCheckInTimeDesc(cleanMobile);
 
-        int previousVisitCount = history.size();
-        int nextVisitNumber = previousVisitCount + 1;
+    // ==========================================
+    // GET ALL VISITORS
+    // ==========================================
+
+    @GetMapping
+    public List<Visitor> getAllVisitors() {
+
+        return visitorRepository.findAllByOrderByIdDesc();
+    }
+
+
+    // ==========================================
+    // GET VISITOR BY ID
+    // ==========================================
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getVisitorById(
+            @PathVariable Long id) {
+
+        return visitorRepository.findById(id)
+                .map(visitor -> {
+
+                    List<Visitor> allForMobile =
+                            visitor.getMobileNumber() != null
+                                    ? visitorRepository
+                                    .findByMobileNumberOrderByCheckInTimeDesc(
+                                            visitor.getMobileNumber())
+                                    : List.of();
+
+                    String lastVisitDate =
+                            resolveLastVisitDate(
+                                    allForMobile,
+                                    visitor.getId()
+                            );
+
+                    Map<String, Object> payload = new HashMap<>();
+
+                    payload.put("id", visitor.getId());
+
+                    payload.put("fullName", visitor.getFullName());
+                    payload.put("mobileNumber", visitor.getMobileNumber());
+
+                    payload.put("policeStation", visitor.getPoliceStation());
+                    String contactPerson = visitor.getContactPerson();
+                    payload.put("contactPerson", contactPerson);
+                    if (contactPerson != null) {
+                        Officer officer = officerRepository.findByName(contactPerson);
+                        if (officer != null) {
+                            payload.put("officerPassName", officer.getPassName());
+                            payload.put("officerDepartment", officer.getDepartment());
+                        }
+                    }
+                    payload.put("purpose", visitor.getPurpose());
+
+                    payload.put("idType", visitor.getIdType());
+                    payload.put("idProofLast4", visitor.getIdProofLast4());
+                    payload.put("idNumber", visitor.getIdNumber());
+
+                    payload.put("status", visitor.getStatus());
+                    payload.put("officerDecision", visitor.getOfficerDecision());
+
+                    payload.put("checkInTime", visitor.getCheckInTime());
+                    payload.put("loggedBy", visitor.getLoggedBy());
+
+                    payload.put(
+                            "previousVisitCount",
+                            visitor.getPreviousVisitCount()
+                    );
+
+                    payload.put(
+                            "currentVisitNumber",
+                            visitor.getCurrentVisitNumber()
+                    );
+
+                    payload.put("lastVisitDate", lastVisitDate);
+
+                    return ResponseEntity.ok(payload);
+                })
+                .orElse(ResponseEntity.notFound().build());
+    }
+
+
+    // ==========================================
+    // VISITOR HISTORY
+    // ==========================================
+
+    @GetMapping("/history")
+    public ResponseEntity<Map<String, Object>> getVisitorHistory(
+            @RequestParam("mobileNumber") String mobileNumber) {
+
+        String cleanMobile = normalizeMobile(mobileNumber);
+
+        List<Visitor> visits =
+                visitorRepository
+                        .findByMobileNumberOrderByCheckInTimeDesc(cleanMobile);
+
+        int previousVisitCount = visits.size();
+
+        int currentVisitNumber = previousVisitCount + 1;
+
+        String lastKnownName =
+                visits.isEmpty()
+                        ? ""
+                        : visits.get(0).getFullName();
+
+        String lastPoliceStation =
+                visits.isEmpty()
+                        ? ""
+                        : visits.get(0).getPoliceStation();
+
+        String lastVisitDate =
+                resolveLastVisitDate(visits, null);
 
         Map<String, Object> response = new HashMap<>();
+
         response.put("mobileNumber", cleanMobile);
+
         response.put("previousVisitCount", previousVisitCount);
-        response.put("currentVisitNumber", nextVisitNumber);
+        response.put("currentVisitNumber", currentVisitNumber);
         response.put("totalVisitCount", previousVisitCount);
-        response.put("lastKnownName", history.isEmpty() ? null : history.get(0).getFullName());
-        response.put("lastPoliceStation", history.isEmpty() ? null : history.get(0).getPoliceStation());
-        response.put("visits", history);
+
+        response.put("lastKnownName", lastKnownName);
+        response.put("lastPoliceStation", lastPoliceStation);
+        response.put("lastVisitDate", lastVisitDate);
+
+        response.put("visits", visits);
 
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Responder Logic (Supports Accept, Reject, and Meet PA).
-     */
-    @GetMapping("/respond")
-    public ResponseEntity<String> handleVisitorResponse(
-            @RequestParam Long visitorId,
-            @RequestParam String action,
-            @RequestParam(required = false) String responderType) {
 
-        Visitor visitor = visitorRepository.findById(visitorId)
-                .orElseThrow(() -> new RuntimeException("Visitor not found"));
+    // ==========================================
+    // RESOLVE LAST VISIT DATE
+    // ==========================================
 
-        // 1. Check if already finalized or actioned
-        if (visitor.getStatus() != VisitorStatus.PENDING || "MEET_PA".equalsIgnoreCase(visitor.getOfficerDecision())) {
-            String currentDecision = visitor.getOfficerDecision() != null ? visitor.getOfficerDecision() : visitor.getStatus().toString();
-            return ResponseEntity.ok()
-                    .contentType(MediaType.TEXT_HTML)
-                    .body("<html><body style='font-family:sans-serif; text-align:center; padding:50px;'>" +
-                            "<h2>Action Already Taken</h2>" +
-                            "<p>This request for <b>" + visitor.getFullName() + "</b> was already marked as <b>" +
-                            currentDecision + "</b>.</p>" +
-                            "</body></html>");
-        }
+    private String resolveLastVisitDate(
+            List<Visitor> visits,
+            Long excludeVisitorId) {
 
-        // 2. Update decision & status without conflating MEET_PA with APPROVED/REJECTED
-        String decisionLabel;
-        if (action.equalsIgnoreCase("meet_pa") || action.equalsIgnoreCase("meetpa")) {
-            visitor.setOfficerDecision("MEET_PA");
-            // Keep status PENDING so it is not treated as APPROVED or REJECTED
-            visitor.setStatus(VisitorStatus.PENDING);
-            decisionLabel = "MEET PA – OFFICER UNAVAILABLE";
-        } else if (action.equalsIgnoreCase("accept") || action.equalsIgnoreCase("approve")) {
-            visitor.setStatus(VisitorStatus.APPROVED);
-            visitor.setOfficerDecision("APPROVED");
-            decisionLabel = "APPROVED";
-        } else {
-            visitor.setStatus(VisitorStatus.REJECTED);
-            visitor.setOfficerDecision("REJECTED");
-            decisionLabel = "REJECTED";
-        }
+        for (Visitor v : visits) {
 
-        visitor.setHandledBy(responderType != null ? responderType : "Mobile Link");
-        visitorRepository.save(visitor);
+            if (excludeVisitorId != null &&
+                    excludeVisitorId.equals(v.getId())) {
 
-        // 3. Trigger WhatsApp status sync
-        try {
-            String contactPersonName = visitor.getContactPerson() != null ? visitor.getContactPerson().trim() : "";
-            Officer officer = officerRepository.findByName(contactPersonName);
-
-            if (officer != null) {
-                System.out.println("LOG: Sending status change (" + decisionLabel + ") for Officer: " + officer.getName());
-                whatsAppService.notifyStatusChange(visitor, officer, visitor.getOfficerDecision());
-            } else {
-                System.err.println("CRITICAL: Notification failed! No Officer found matching name: [" + contactPersonName + "]");
+                continue;
             }
-        } catch (Exception e) {
-            System.err.println("Status update notification error: " + e.getMessage());
-            e.printStackTrace();
+
+            if (v.getVisitDate() != null) {
+
+                return v.getVisitDate().format(DATE_FORMATTER);
+            }
+
+            if (v.getCheckInTime() != null) {
+
+                return v.getCheckInTime()
+                        .toLocalDate()
+                        .format(DATE_FORMATTER);
+            }
         }
 
-        return ResponseEntity.ok()
-                .contentType(MediaType.TEXT_HTML)
-                .body("" +
-                        "" +
-                        "Success!" +
-                        "Visitor " + visitor.getFullName() + " has been marked as " + decisionLabel + "." +
-                        "");
+        return "First Visit";
     }
-    @GetMapping("/photo/{id}")
-    public ResponseEntity getVisitorPhoto(@PathVariable Long id) {
-        try {
-            Visitor visitor = visitorRepository.findById(id)
-                    .orElseThrow(() -> new RuntimeException("Visitor not found"));
-            Path filePath = Paths.get(uploadDir).resolve(visitor.getPhotoPath()).normalize();
-            Resource resource = new UrlResource(filePath.toUri());
-            if (resource.exists() && resource.isReadable()) {
-                return ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_TYPE, MediaType.IMAGE_JPEG_VALUE)
-                        .body(resource);
-            }
-            return ResponseEntity.notFound().build();
-        } catch (Exception e) {
-            return ResponseEntity.internalServerError().build();
-        }
-    }
-    @GetMapping
-    public ResponseEntity<List> getAllVisitors() {
-        return ResponseEntity.ok(visitorRepository.findAllByOrderByCheckInTimeDesc());
-    }
-    @GetMapping("/today-summary")
-    public ResponseEntity getSummary() {
-        DashboardSummaryDTO dto = new DashboardSummaryDTO();
-        dto.setTotalVisitors(visitorRepository.count());
-        dto.setPending(visitorRepository.countByStatus(VisitorStatus.PENDING));
-        dto.setApproved(visitorRepository.countByStatus(VisitorStatus.APPROVED));
-        dto.setRejected(visitorRepository.countByStatus(VisitorStatus.REJECTED));
-        dto.setCheckedOut(visitorRepository.countByStatus(VisitorStatus.COMPLETED));
-        dto.setMeetPa(visitorRepository.countByOfficerDecision("MEET_PA"));
-        return ResponseEntity.ok(dto);
-    }
-    @GetMapping("/{id}")
-    public ResponseEntity getVisitorById(@PathVariable("id") Long id) {
-        if (id == null) {
-            return ResponseEntity.badRequest().build();
-        }
+
+
+    // ==========================================
+    // CHECKOUT VISITOR
+    // ==========================================
+
+    @PutMapping("/checkout/{id}")
+    public ResponseEntity<?> checkOutVisitor(
+            @PathVariable Long id) {
+
         return visitorRepository.findById(id)
-                .map(ResponseEntity::ok)
+                .map(visitor -> {
+
+                    if (visitor.getCheckOutTime() != null) {
+                        return ResponseEntity.ok(visitor);
+                    }
+
+                    visitor.setStatus(VisitorStatus.COMPLETED);
+
+                    visitor.setCheckOutTime(LocalDateTime.now(DailyVisitorCheckout.ZONE_ID));
+
+                    visitorRepository.save(visitor);
+
+                    return ResponseEntity.ok(visitor);
+                })
                 .orElse(ResponseEntity.notFound().build());
     }
-    @PutMapping("/checkout/{id}")
-    public ResponseEntity<?> checkOutVisitor(@PathVariable Long id) {
-        return visitorRepository.findById(id).map(visitor -> {
-            visitor.setStatus(VisitorStatus.COMPLETED);
-            visitor.setCheckOutTime(LocalDateTime.now());
-            visitorRepository.save(visitor);
-            return ResponseEntity.ok().build();
-        }).orElse(ResponseEntity.notFound().build());
+
+
+    // ==========================================
+    // GET VISITOR PHOTO FROM POSTGRESQL
+    // ==========================================
+
+    @GetMapping("/photo/{id}")
+    public ResponseEntity<byte[]> getVisitorPhoto(
+            @PathVariable Long id) {
+
+        return visitorRepository.findById(id)
+                .<ResponseEntity<byte[]>>map(visitor -> {
+
+                    byte[] imageData = visitor.getPhotoData();
+
+                    if (imageData != null && imageData.length > 0) {
+
+                        MediaType contentType = resolveContentType(
+                                visitor.getPhotoContentType(),
+                                MediaType.IMAGE_JPEG
+                        );
+
+                        return ResponseEntity.ok()
+                                .contentType(contentType)
+                                .body(imageData);
+                    }
+
+                    return ResponseEntity.notFound().build();
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
+
+
+    // ==========================================
+    // GET ID PROOF FROM POSTGRESQL
+    // ==========================================
+
+    @GetMapping("/id-proof/{id}")
+    public ResponseEntity<byte[]> getVisitorIdProof(
+            @PathVariable Long id) {
+
+        return visitorRepository.findById(id)
+                .<ResponseEntity<byte[]>>map(visitor -> {
+
+                    byte[] proofData = visitor.getIdProofData();
+
+                    if (proofData != null && proofData.length > 0) {
+
+                        MediaType contentType = resolveContentType(
+                                visitor.getIdProofContentType(),
+                                MediaType.APPLICATION_OCTET_STREAM
+                        );
+
+                        return ResponseEntity.ok()
+                                .contentType(contentType)
+                                .body(proofData);
+                    }
+
+                    return ResponseEntity.notFound().build();
+                })
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+
+    // ==========================================
+    // CLEAR ALL VISITORS - ADMIN ONLY
+    // ==========================================
+
+    @DeleteMapping("/clear")
+    public ResponseEntity<?> clearAllVisitors(
+            @RequestHeader(
+                    value = "X-User-Role",
+                    required = false
+            ) String role) {
+
+        if (!"ADMIN".equalsIgnoreCase(role)) {
+
+            return ResponseEntity.status(403)
+                    .body(Map.of(
+                            "error",
+                            "Only ADMIN can clear the dashboard"
+                    ));
+        }
+
+        visitorRepository.deleteAll();
+
+        return ResponseEntity.ok(
+                Map.of(
+                        "message",
+                        "All visitor records cleared"
+                )
+        );
+    }
+
+
+    // ==========================================
+    // CONTENT TYPE HELPER
+    // ==========================================
+
+    private MediaType resolveContentType(
+            String contentType,
+            MediaType fallback) {
+
+        try {
+
+            if (contentType != null && !contentType.isBlank()) {
+
+                return MediaType.parseMediaType(contentType);
+            }
+
+        } catch (Exception ignored) {
+
+            // Use fallback
+        }
+
+        return fallback;
+    }
+
 }

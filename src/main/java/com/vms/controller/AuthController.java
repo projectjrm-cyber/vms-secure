@@ -4,6 +4,8 @@ import com.vms.dto.LoginRequest;
 import com.vms.entity.User;
 import com.vms.repository.UserRepository;
 import com.vms.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +19,9 @@ import java.util.Optional;
 @RequestMapping("/auth")
 @CrossOrigin(origins = "*")
 public class AuthController {
+
+    static final String STAFF_ROLE_SESSION_ATTRIBUTE = "visitorRegistrationStaffRole";
+    static final String STAFF_NAME_SESSION_ATTRIBUTE = "visitorRegistrationStaffName";
 
     @Autowired
     private AuthService authService;
@@ -57,7 +62,7 @@ public class AuthController {
      * Returns structured JSON. HashMap is used to prevent NullPointerExceptions.
      */
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest servletRequest) {
         try {
             if (request.getUsername() == null || request.getUsername().isBlank() ||
                     request.getPassword() == null || request.getPassword().isBlank()) {
@@ -80,7 +85,13 @@ public class AuthController {
                     Map<String, Object> responseData = new HashMap<>();
                     responseData.put("status", "success");
                     responseData.put("userId", user.getId());
-                    responseData.put("userName", user.getFullName() != null ? user.getFullName() : user.getUsername());
+                    String staffName = user.getFullName() == null || user.getFullName().isBlank()
+                            ? user.getUsername() : user.getFullName();
+                    HttpSession session = servletRequest.getSession();
+                    servletRequest.changeSessionId();
+                    session.setAttribute(STAFF_NAME_SESSION_ATTRIBUTE, staffName);
+                    session.setAttribute(STAFF_ROLE_SESSION_ATTRIBUTE, user.getRole());
+                    responseData.put("userName", staffName);
                     responseData.put("role", user.getRole() != null ? user.getRole() : "USER");
                     responseData.put("message", "Welcome, " + (user.getFullName() != null ? user.getFullName() : user.getUsername()));
 
@@ -105,8 +116,18 @@ public class AuthController {
     /**
      * Handles Logout.
      */
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        return ResponseEntity.noContent().build();
+    }
+
     @PostMapping("/logout/{userId}")
-    public ResponseEntity<Map<String, String>> logout(@PathVariable Long userId) {
+    public ResponseEntity<Map<String, String>> logout(@PathVariable Long userId, HttpServletRequest request) {
+        logout(request);
         try {
             String status = authService.logoutUser(userId);
             return ResponseEntity.ok(Map.of("message", status));

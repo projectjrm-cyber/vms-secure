@@ -118,6 +118,11 @@ public class WhatsAppWebhookController {
     }
 
     private void processStatusUpdate(Visitor visitor, String decision, String fromMobile) {
+        if (visitor.getCheckOutTime() != null || visitor.getStatus() == VisitorStatus.COMPLETED
+                || visitor.getStatus() == VisitorStatus.CHECKED_OUT) {
+            return;
+        }
+
         String senderClean = fromMobile.replace("whatsapp:", "").trim();
         Officer officer = officerRepository.findByName(visitor.getContactPerson());
         if (officer == null) return;

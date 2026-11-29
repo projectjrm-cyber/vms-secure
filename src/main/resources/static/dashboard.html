@@ -3,650 +3,2168 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VMS SECURE | Dashboard</title>
+  <title>Bangalore City Police | Visitor Management System</title>
+
+  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SweetAlert -->
   <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Kannada:wght@400;500;600;700&family=Playfair+Display:ital,wght@1,500;1,600&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="/dashboard-banner.css">
+
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap');
-    body { background:#f0f2f5; font-family:Inter,sans-serif; color:#1e293b; }
-    .emerald-panel { background:#fff; border:1px solid #e2e8f0; box-shadow:0 4px 6px -1px rgba(0,0,0,.1); }
-    .cyber-input { background:#f8fafc!important; border:1px solid #cbd5e1!important; color:#1e293b!important; transition:all .2s; }
-    .cyber-input:focus { border-color:#059669!important; outline:none; box-shadow:0 0 0 2px rgba(16,185,129,.2); }
-    .cyber-input.input-error,.cam-container.input-error { border-color:#ef4444!important; background:#fef2f2!important; }
-    .cam-container { background:#1e293b; border:2px dashed #059669; height:160px; border-radius:1rem; overflow:hidden; position:relative; }
-    .cam-text { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#10b981; font-size:11px; font-weight:800; text-transform:uppercase; z-index:20; pointer-events:none; text-align:center; padding:8px; }
-    video { width:100%; height:100%; object-fit:cover; display:none; position:relative; z-index:10; }
-    .visitor-photo { cursor:zoom-in; transition:all .2s; border:2px solid #ecfdf5; box-shadow:0 2px 4px rgba(0,0,0,.05); }
-    .visitor-photo:hover { transform:scale(1.1); border-color:#10b981; }
-    .mandatory-star { color:#ef4444; margin-left:2px; }
-    .error-msg { color:#ef4444; font-size:9px; font-weight:700; text-transform:uppercase; margin-top:4px; display:none; }
-    .btn-emerald { background:#059669; color:white; transition:background .2s; }
-    .btn-emerald:hover { background:#047857; }
-    @media print {
-      body > *:not(#printableSlip) { display:none!important; }
-      @page { margin:0; size:auto; }
-      html,body { margin:0!important; padding:0!important; height:auto!important; background:white!important; }
-      #printableSlip { display:block!important; position:absolute!important; top:0!important; left:50%!important; transform:translateX(-50%)!important; width:520px!important; padding:28px!important; background:white!important; border:2px solid #064e3b!important; box-sizing:border-box!important; }
-      .slip-header { text-align:center!important; border-bottom:3px solid #059669!important; margin-bottom:18px!important; padding-bottom:8px!important; }
-      .visitor-top-row { display:flex!important; flex-direction:row!important; align-items:flex-start!important; gap:22px!important; margin-bottom:18px!important; }
-      #printPhoto { width:130px!important; height:130px!important; border:1px solid #ddd!important; border-radius:8px!important; object-fit:cover!important; flex-shrink:0!important; }
-      .visitor-names { text-align:left!important; display:flex!important; flex-direction:column!important; justify-content:center!important; }
-      #printName { font-size:24px!important; font-weight:900!important; margin:0!important; color:#1e293b!important; text-transform:uppercase!important; }
-      #printPhone { font-size:17px!important; margin-top:4px!important; color:#64748b!important; font-weight:600!important; }
-      .visitor-details-grid { border-top:1px dashed #e2e8f0!important; padding-top:14px!important; }
-      .grid-row { display:flex!important; flex-direction:row!important; margin-bottom:7px!important; font-size:14px!important; }
-      .grid-row .label { width:120px!important; font-weight:800!important; color:#064e3b!important; flex-shrink:0!important; text-transform:uppercase!important; }
-      .grid-row .value { flex:1!important; font-weight:600!important; color:#1e293b!important; }
-      .slip-footer { margin-top:22px!important; text-align:center!important; border-top:1px dashed #cbd5e1!important; padding-top:8px!important; font-size:10px!important; color:#64748b!important; }
+    :root { --gold:#f4c20d; --navy:#0a1f4b; --blue:#1d4ed8; }
+
+    html { scroll-behavior: smooth; }
+    body { background:#e9effc; font-family:'Inter','Noto Sans Kannada',sans-serif; color:#1e293b; }
+    .tagline { font-family:'Playfair Display',Georgia,serif; font-style:italic; }
+
+    /* ======== DASHBOARD SHELL ======== */
+    .sidebar {
+      background:linear-gradient(180deg,#0b2252 0%,#0d285d 100%);
+      color:#e6edff;
     }
-  </style>
+    .nav-item {
+      display:flex; align-items:center; gap:14px; width:100%; text-align:left;
+      padding:15px 22px; font-size:14px; font-weight:600; color:#e6edff;
+      transition:background .15s;
+    }
+    .nav-item:hover { background:rgba(255,255,255,.07); }
+    .nav-item.active { background:linear-gradient(90deg,#1554bf,#1b63d8); color:#fff; }
+
+    .main-wrap { background:linear-gradient(180deg,#e9effc 0%,#f3f7fe 40%,#f1f6fe 100%); position:relative; }
+
+    .panel {
+      background:#f8fbff; border:1px solid #e1e9f8; border-radius:14px;
+      box-shadow:0 4px 14px -8px rgba(15,42,107,.28);
+    }
+    .panel-title { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px; color:#0b1f55; }
+
+    .stat-card { border-radius:10px; color:#fff; padding:16px 18px 14px; box-shadow:0 8px 16px -8px rgba(15,42,107,.45); }
+    .stat-card .lbl { font-size:14px; margin-top:6px; opacity:.97; }
+    .stat-card .num { font-size:36px; font-weight:800; line-height:1.1; margin-top:4px; }
+    .stat-blue   { background:linear-gradient(135deg,#1666e1,#2f7cf0); }
+    .stat-green  { background:linear-gradient(135deg,#0c8c5c,#12a96b); }
+    .stat-purple { background:linear-gradient(135deg,#5350c0,#6a63d6); }
+    .stat-amber  { background:linear-gradient(135deg,#eb920d,#f0a31c); }
+
+    .pie { width:136px; height:136px; border-radius:50%; background:#dbe4f3; flex-shrink:0; }
+
+    .rv-table { width:100%; font-size:13.5px; color:#1e293b; border-collapse:collapse; }
+    .rv-table thead th { background:#eef3fd; font-weight:700; text-align:left; padding:9px 12px; color:#0b1f55; }
+    .rv-table tbody tr { border-top:1px solid #e3eaf7; }
+    .pill { display:inline-block; min-width:62px; padding:3px 12px; border-radius:999px; font-size:12.5px; font-weight:500; text-align:center; }
+    .pill-in  { background:#d2f9d9; color:#14532d; }
+    .pill-out { background:#cae3fe; color:#1e3a8a; }
+    .pill-rej { background:#fee2e2; color:#991b1b; }
+
+    .skyline-img { display:block; width:100%; height:auto; margin-top:auto; pointer-events:none; user-select:none; }
+
+    .foot-bar {
+      background:linear-gradient(180deg,#17428f 0%,#0b2559 45%,#081c45 100%);
+      padding:10px 24px 12px;
+    }
+    .gold-rule { flex:1; height:1px; background:linear-gradient(90deg,transparent,rgba(244,194,13,.85),transparent); }
+
+    .status-badge { display:inline-block; padding:5px 9px; border-radius:7px; border:1px solid; font-size:9px; font-weight:800; text-transform:uppercase; white-space:nowrap; }
+    .visitor-photo { cursor:zoom-in; transition:all .2s; border:2px solid #dbeafe; box-shadow:0 2px 4px rgba(0,0,0,.05); }
+    .visitor-photo:hover { transform:scale(1.1); border-color:#2563eb; z-index:50; }
+
+    /* Visitor entry controls */
+    .flabel { display:block; font-size:14px; font-weight:700; color:#0b1f55; }
+
+    .fld { width:100%; padding:8px 12px; border-radius:8px; font-size:14px; margin-top:4px; }
+    .fld-ro {
+      flex:1; min-width:0; padding:8px 12px; font-size:14px; color:#475569;
+      background:#e9edf5; border:1px solid #cbd5e1; border-right:0; border-radius:8px 0 0 8px;
+    }
+    .cal-btn { display:flex; align-items:center; justify-content:center; width:44px; background:#fff; border:1px solid #cbd5e1; border-radius:0 8px 8px 0; color:#1e3a8a; }
+
+    .cyber-input { background:#fff !important; border:1px solid #cbd5e1 !important; color:#1e293b !important; transition:all .2s; }
+    .cyber-input:focus { border-color:#1d4ed8 !important; outline:none; box-shadow:0 0 0 3px rgba(37,99,235,.18); }
+    .cyber-input.input-error { border-color:#ef4444 !important; background:#fef2f2 !important; }
+
+    .cam-container { background:#f7faff; border:1.5px dashed #8db0ee; height:150px; border-radius:8px; overflow:hidden; position:relative; }
+    .cam-container.input-error { border-color:#ef4444 !important; }
+    .cam-text { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); color:#1d4ed8; font-size:12px; font-weight:600; z-index:20; pointer-events:none; text-align:center; width:90%; }
+    video { width:100%; height:100%; object-fit:cover; display:none; position:relative; z-index:10; }
+    .cam-btn { padding:8px; border-radius:8px; font-size:13px; font-weight:600; background:#eef3fd; color:#0f2a6b; border:1px solid #cfdcf6; }
+    .cam-btn:hover { background:#dfe9fb; }
+    .cam-btn-primary { background:#0f2a6b; color:#fff; border-color:#0f2a6b; }
+    .cam-btn-primary:hover { background:#1d4ed8; }
+    .cam-btn:disabled { opacity:.55; cursor:not-allowed; }
+    .recent-checkout {
+      white-space:nowrap; border:1px solid #cbd5e1; border-radius:7px;
+      padding:5px 9px; color:#0f1f4b; background:#f8fafc; font-size:12px; font-weight:700;
+    }
+    .recent-checkout:hover { background:#e0e7ff; }
+
+    .mandatory-star { color:#ef4444; margin-left:2px; }
+    .error-msg { color:#ef4444; font-size:10px; font-weight:700; text-transform:uppercase; margin-top:4px; display:none; }
+
+    .btn-submit {
+      background:linear-gradient(180deg,#0d3586,#092f78); color:#fff;
+      border-radius:10px; padding:13px 20px; font-size:17px; font-weight:700;
+      display:flex; align-items:center; justify-content:center; gap:12px;
+      box-shadow:0 8px 16px -8px rgba(9,47,120,.7); transition:filter .2s;
+    }
+    .btn-submit:hover { filter:brightness(1.2); }
+
+    /* Dashboard masthead and navigation */
+    #dashboardShell {
+      --dashboard-navy:#0f1f4b;
+      --dashboard-gold:#f5b921;
+      --dashboard-border:#e2e8f0;
+      --dashboard-surface:#f1f5f9;
+    }
+    .sidebar {
+      background:var(--dashboard-navy);
+      color:#cbd5e1;
+      gap:6px;
+      padding:16px 12px;
+    }
+    .nav-item {
+      padding:11px 12px;
+      border-inline-start:4px solid transparent;
+      border-radius:8px;
+      color:#cbd5e1;
+      font-size:13px;
+      gap:10px;
+    }
+    .nav-item:hover { background:#ffffff14; color:#fff; }
+    .nav-item.active { background:#25469b; border-inline-start-color:var(--dashboard-gold); }
+    .nav-item:focus-visible, .masthead-account:focus-visible { outline:2px solid var(--dashboard-gold); outline-offset:2px; }
+
+    .main-wrap { background:var(--dashboard-surface); }
+    #viewDashboard, #viewHistory { width:100%; max-width:1500px; margin-inline:auto; }
+    .panel {
+      min-width:0;
+      background:#fff;
+      border-color:var(--dashboard-border);
+      border-radius:12px;
+      box-shadow:0 2px 8px #0f172a0d;
+    }
+    .stat-card {
+      position:relative;
+      overflow:hidden;
+      border-radius:12px;
+      box-shadow:0 4px 12px #0f172a18;
+    }
+    .stat-card::after {
+      content:"";
+      position:absolute;
+      right:-24px;
+      bottom:-44px;
+      width:104px;
+      height:104px;
+      border:16px solid #ffffff24;
+      border-radius:50%;
+      pointer-events:none;
+    }
+    .stat-card .lbl { font-size:13px; font-weight:600; }
+    .stat-card .num { font-size:clamp(26px, 3vw, 34px); }
+    .stat-blue { background:linear-gradient(135deg,#2563eb,#1d4ed8); }
+    .stat-green { background:linear-gradient(135deg,#087f5d,#047857); }
+    .stat-purple { background:linear-gradient(135deg,#6366f1,#4f46e5); }
+    .stat-amber { background:linear-gradient(135deg,#a95105,#92400e); }
+    .rv-table { min-width:500px; }
+    .rv-table thead th { background:#f8fafc; color:#475569; }
+    .rv-table tbody tr:hover { background:#f8fafc; }
+    .foot-bar { background:var(--dashboard-navy); }
+
+    @media (max-width:1023px) {
+      .sidebar { flex-wrap:nowrap; overflow-x:auto; padding:8px 12px; }
+      .nav-item { flex:none; width:auto; white-space:nowrap; }
+    }
+
+
+
+
+    #entryShell { width:100%; max-width:1500px; margin-inline:auto; }
+    .entry-heading, .entry-card-heading {
+      display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+    }
+    .entry-heading { margin-bottom:18px; }
+    .entry-heading h2 { color:#0f1f4b; font-size:22px; font-weight:800; }
+    .entry-heading p { color:#475569; font-size:13px; margin-top:3px; }
+    .entry-back {
+      display:inline-flex; align-items:center; gap:6px; padding:9px 14px;
+      border:1px solid #cbd5e1; border-radius:8px; background:white; color:#0f1f4b;
+      font-size:13px; font-weight:700;
+    }
+    .entry-back:hover { background:#eef2ff; }
+    .entry-card { padding:clamp(15px, 2vw, 22px); }
+    .entry-card-heading { border-bottom:1px solid #e2e8f0; padding-bottom:12px; margin-bottom:16px; }
+    .entry-card-heading h3 { font-size:15px; font-weight:800; color:#0f1f4b; }
+    .entry-card-heading p { font-size:11px; color:#475569; }
+    #visitorForm { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; }
+    .frow { min-width:0; }
+    .flabel { font-size:13px; }
+    .fld, .fld-ro { min-height:40px; }
+    .entry-photo { grid-column:1 / -1; }
+    .entry-actions { grid-column:1 / -1; display:flex; justify-content:flex-end; }
+    .entry-actions .btn-submit { width:auto; min-width:160px; font-size:14px; }
+    .camera-grid { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:10px; margin-top:4px; }
+    .camera-panel { min-width:0; padding:10px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; }
+    .camera-panel h4 { margin-bottom:8px; text-align:center; color:#0f1f4b; font-size:12px; font-weight:700; }
+    .camera-panel .cam-container { height:clamp(105px, 13vw, 175px); border:0; background:#e2e8f0; }
+    .camera-panel canvas { width:100%; height:100%; object-fit:contain; }
+    @media (max-width:760px) {
+      #visitorForm { grid-template-columns:minmax(0, 1fr); }
+      .entry-actions .btn-submit { width:100%; }
+    }
+
+    /* Printed visitor pass */
+    #printableSlip { display:none; }
+    @media print {
+      body > *:not(#printableSlip) { display:none !important; }
+      @page { margin:12mm; }
+      html, body { margin:0 !important; padding:0 !important; background:white !important; }
+      #printableSlip {
+        display:block !important; width:100%; max-width:160mm; margin:0 auto;
+        overflow:hidden; border:1px solid #0c2851; border-radius:12px;
+        background:#fff; color:#0a2044; break-inside:avoid;
+        print-color-adjust:exact; -webkit-print-color-adjust:exact;
+      }
+      #printableSlip [hidden] { display:none !important; }
+      .pass-header, .pass-footer { position:relative; width:100%; overflow:hidden; }
+      .pass-header { aspect-ratio:1141 / 207; }
+      .pass-footer { aspect-ratio:1141 / 150; }
+      .pass-header img, .pass-footer img {
+        position:absolute; left:-2.54%; width:105.0833%; max-width:none; height:auto;
+      }
+      .pass-header img { top:-9.66%; }
+      .pass-footer img { top:-746.67%; }
+      .pass-body { padding:0 4.2% 14px; background:linear-gradient(#fff,#f4f8fe); }
+      .pass-title {
+        width:fit-content; max-width:100%; margin:0 auto 14px; padding:6px 24px;
+        text-align:center; color:#071a3f; font-size:20px; font-weight:900;
+        background:linear-gradient(100deg,#e8a723,#ffe39c,#e8a723);
+        border:1px solid #dda62e; border-radius:16px;
+      }
+      .pass-title [lang="en"] { text-transform:uppercase; }
+      .pass-visitor {
+        display:grid; grid-template-columns:24% minmax(0, 1fr) 26%;
+        align-items:center; gap:13px; margin-bottom:15px;
+      }
+      .pass-photo-frame {
+        position:relative; width:100%; aspect-ratio:0.89; overflow:hidden;
+        border:5px solid white; border-radius:12px; outline:1px solid #c8d9ef;
+        background:#e8f0fb; box-shadow:0 3px 4px #0a204426;
+      }
+      #printPhoto { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+      .pass-photo-placeholder {
+        display:grid; place-items:center; height:100%; padding:6px; text-align:center;
+        color:#415779; font-size:11px; font-weight:700;
+      }
+      .pass-identity { padding:8px 10px; border-inline:1px solid #264875; text-align:center; }
+      #printName { font-size:25px; line-height:1.15; font-weight:900; text-transform:uppercase; overflow-wrap:anywhere; }
+      #printPhone { font-size:15px; margin-top:6px; font-weight:700; overflow-wrap:anywhere; }
+      .pass-visit-count {
+        display:flex; flex-direction:column; justify-content:center; align-self:stretch;
+        text-align:center; padding:9px; background:linear-gradient(145deg,#f3f7fd,#c9e0fc);
+        border:1px solid #9abbe5; border-radius:12px; font-size:14px; font-weight:800; line-height:1.2;
+      }
+      .pass-visit-count::before { content:"♟"; color:#0c3060; font-size:20px; }
+      #printVisitCount { display:block; margin:7px 4px 0; border-radius:9px; padding:4px; background:#0c3060; color:white; font-size:28px; }
+      .pass-details {
+        display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 13px;
+        padding:7px 10px; margin:0; border:1px solid #cadcf2; border-radius:12px; background:#eaf2fd;
+      }
+      .pass-detail { position:relative; padding:5px 3px 5px 35px; border-bottom:1px solid #bfd2ed; min-width:0; }
+      .pass-detail:nth-child(even) { border-inline-start:1px solid #a6bfdf; padding-inline-start:42px; }
+      .pass-detail:nth-last-child(-n+2) { border-bottom:0; }
+      .pass-meeting {
+        position:relative; margin:22px 0 13px; padding:17px 10px 10px;
+        text-align:center; border:2px solid #e7a821; border-radius:14px;
+        background:linear-gradient(110deg,#e7f0fc,#fff,#e7f0fc);
+      }
+      .pass-meeting h2 {
+        position:absolute; top:0; left:50%; transform:translate(-50%,-54%);
+        width:max-content; max-width:90%; padding:3px 28px; border:2px solid #efb733;
+        border-radius:999px; background:#082448; color:white; font-size:14px;
+        font-weight:900; text-transform:uppercase;
+      }
+      .pass-meeting #printOfficer {
+        font-size:clamp(18px, 4vw, 28px); line-height:1.12; font-weight:900;
+        text-transform:uppercase; overflow-wrap:anywhere;
+      }
+      .pass-meeting .pass-officer-department { font-size:13px; font-weight:700; margin-top:3px; }
+      .pass-detail::before {
+        content:attr(data-icon); position:absolute; inset:5px auto auto 1px;
+        display:grid; place-items:center; width:27px; height:25px;
+        border-radius:6px; background:#d6e5f8; color:#0f326b; font-size:15px; font-weight:800;
+      }
+      .pass-detail:nth-child(even)::before { inset-inline-start:7px; }
+      .pass-detail dt { font-weight:800; font-size:11px; color:#12386e; }
+      .pass-detail dd { margin:1px 0 0; font-weight:700; font-size:13px; overflow-wrap:anywhere; }
+      #printLoggedBy { text-transform:capitalize; }
+      .pass-authorization {
+        display:flex; align-items:center; justify-content:center; gap:10px;
+        width:fit-content; margin:12px auto 0; padding:6px 18px;
+        background:#d2ecd6; color:#0a2044; border-radius:12px; font-size:16px; font-weight:900;
+      }
+      .pass-authorization > span:first-child {
+        display:grid; place-items:center; width:28px; height:28px;
+        border:2px solid #18712a; border-radius:50%; color:#18712a;
+      }
+      .pass-authorization:not([data-status="APPROVED"]) { background:#e8eff8; color:#17375f; }
+      .pass-authorization:not([data-status="APPROVED"]) > span:first-child {
+        border-color:currentColor; color:#345d89;
+      }
+    }
+</style>
 </head>
-<body class="p-6">
 
-<nav class="mb-6 bg-[#064e3b] border-b-4 border-[#10b981] p-5 flex justify-between items-center rounded-2xl shadow-lg">
-  <h1 class="text-2xl font-extrabold text-white uppercase tracking-tighter">VMS <span class="text-[#34d399]">SECURE</span></h1>
-  <div class="flex items-center space-x-4">
-    <button id="manageBtn" type="button" onclick="window.location.href='officers.html'" class="bg-white/10 text-white border border-white/20 px-4 py-2 rounded-xl text-[10px] font-bold uppercase hover:bg-white/20 transition-all">Manage Officers</button>
-    <button type="button" onclick="handleLogout()" class="bg-red-600 text-white px-6 py-2 rounded-xl text-xs font-bold uppercase hover:bg-red-700 transition-all">Logout</button>
-  </div>
-</nav>
+<body>
 
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-  <div class="lg:col-span-8">
-    <main class="emerald-panel rounded-3xl overflow-hidden flex flex-col">
-      <div class="p-6 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-        <h2 class="text-lg font-bold text-[#064e3b] uppercase">Live Activity Feed</h2>
-        <button type="button" onclick="refreshVisitorTable()" class="text-[#059669] text-xs font-bold uppercase hover:underline">Refresh Feed</button>
-      </div>
-      <div class="overflow-x-auto">
-        <table class="w-full text-left">
-          <thead class="bg-[#059669] text-[11px] font-bold uppercase text-white">
-          <tr>
-            <th class="p-5">Visitor Details</th><th class="p-5">Photo</th><th class="p-5">Visit &amp; ID Info</th>
-            <th class="p-5 text-center">Time In</th><th class="p-5 text-center">Status / Decision</th><th class="p-5 text-center">Actions</th>
-          </tr>
-          </thead>
-          <tbody id="vTableBody" class="divide-y divide-slate-100">
-          <tr><td colspan="6" class="p-8 text-center text-sm text-slate-400">Loading visitor activity...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </main>
-  </div>
+<!-- =====================================================================
+     DASHBOARD SHELL  (right panel of the mockup)
+     ===================================================================== -->
+<div id="dashboardShell" class="min-h-screen flex flex-col">
 
-  <aside class="lg:col-span-4 emerald-panel rounded-3xl p-6 border-t-8 border-[#059669]">
-    <h2 class="text-xl font-black text-[#064e3b] uppercase mb-4">New Entry</h2>
-    <form id="visitorForm" class="space-y-4" novalidate>
-      <div>
-        <label for="vPhone" class="text-[10px] font-bold uppercase text-slate-500">Phone Number <span class="mandatory-star">*</span></label>
-        <input type="tel" id="vPhone" autocomplete="tel" oninput="handlePhoneLookup(this.value)" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Enter Mobile Number">
-        <div id="vPhone-error" class="error-msg">Phone number is required</div>
-        <div id="visitHistoryBanner" class="hidden mt-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
-          <div>
-            <div class="text-[10px] font-extrabold uppercase text-[#064e3b]" id="visitBannerTitle">First-Time Visitor</div>
-            <div class="text-[11px] font-semibold text-emerald-700" id="visitBannerSub">Previous Visits: 0 | Current: 1st Visit</div>
+  <header class="dash-header">
+    <div class="masthead-content">
+      <div class="masthead-photo" aria-hidden="true"></div>
+      <div class="masthead-brand">
+        <img class="masthead-badge" src="/images/bengaluru-police-badge.png" alt="Bengaluru City Police badge">
+        <div class="masthead-titles">
+          <h1 class="text-white leading-tight">
+            <span data-i18n="Bangalore City Police">Bangalore City Police</span>
+            <span aria-hidden="true"> – </span>
+            <span data-i18n="Visitor Management System">Visitor Management System</span>
+          </h1>
+          <div class="masthead-subtitle masthead-alternate font-semibold leading-tight">
+            <span lang="kn">ಬೆಂಗಳೂರು ನಗರ ಪೊಲೀಸ್ – ಸಂದರ್ಶಕರ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ</span>
+            <span lang="en">Bangalore City Police – Visitor Management System</span>
           </div>
-          <button type="button" id="viewLookupHistoryBtn" onclick="openHistoryModal(document.getElementById('vPhone').value.trim())" class="hidden bg-[#059669] text-white text-[9px] font-bold uppercase px-2.5 py-1.5 rounded-lg hover:bg-[#047857]">History</button>
         </div>
       </div>
 
-      <div>
-        <label for="vName" class="text-[10px] font-bold uppercase text-slate-500">Full Name <span class="mandatory-star">*</span></label>
-        <input type="text" id="vName" autocomplete="name" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Enter Full Name">
-        <div id="vName-error" class="error-msg">Full Name is required</div>
-      </div>
+      <div class="masthead-actions">
+        <button id="languageToggle" type="button" role="switch" aria-checked="false"
+                aria-label="Kannada / ಕನ್ನಡ" class="language-toggle">
+          <span lang="en">English</span>
+          <span lang="kn">ಕನ್ನಡ</span>
+        </button>
+        <div class="masthead-clock">
+          <svg class="w-8 h-8 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h.01M8 17.5h2M12 17.5h2"/></svg>
+          <div class="masthead-clock-readout leading-tight">
+            <div id="hdrDate">--</div>
+            <div id="hdrTime">--</div>
+          </div>
+        </div>
 
-      <div>
-        <label for="vPoliceStation" class="text-[10px] font-bold uppercase text-slate-500">Police Station <span class="mandatory-star">*</span></label>
-        <select id="vPoliceStation" class="cyber-input w-full p-4 rounded-xl mt-1">
-          <option value="" disabled selected>Select Police Station</option>
-          <option>Akkur Police Station</option><option>Bidadi Police Station</option><option>CEN Police Station</option>
-          <option>Channapatna Police Station</option><option>Harohalli Police Station</option><option>Ijoor Police Station</option>
-          <option>Kaggalipura Police Station</option><option>Kanakapura Police Station</option><option>Kodihalli Police Station</option>
-          <option>Kudur Police Station</option><option>M.K. Doddi Police Station</option><option>Magadi Police Station</option>
-          <option>Ramanagara Police Station</option><option>Sathanur Police Station</option><option>Tavarekere Police Station</option>
-          <option>Women Police Station</option>
-        </select>
-        <div id="vPoliceStation-error" class="error-msg">Please select a police station</div>
+        <div class="relative">
+          <button type="button" onclick="toggleUserMenu(event)" class="masthead-account">
+            <span class="w-8 h-8 rounded-full bg-[#25469b] flex items-center justify-center text-white"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.4"/><path d="M3.6 21c0-4.5 3.7-7.3 8.4-7.3s8.4 2.8 8.4 7.3z"/></svg></span>
+            <span id="userRoleLabel" class="text-[15px] font-medium" data-i18n="Admin">Admin</span>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div id="userMenu" class="hidden absolute right-0 mt-3 w-44 bg-white text-slate-700 rounded-xl shadow-xl overflow-hidden z-50">
+            <button type="button" onclick="handleLogout()" class="w-full flex items-center gap-2 px-4 py-3 text-sm font-semibold hover:bg-red-50 hover:text-red-600">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span data-i18n="Logout">Logout</span></button>
+          </div>
+        </div>
       </div>
-
-      <div>
-        <label for="vOfficer" class="text-[10px] font-bold uppercase text-slate-500">Meeting Officer <span class="mandatory-star">*</span></label>
-        <select id="vOfficer" class="cyber-input w-full p-4 rounded-xl mt-1">
-          <option value="" disabled selected>Loading Officers...</option>
-        </select>
-        <div id="vOfficer-error" class="error-msg">Please select an officer</div>
-      </div>
-
-      <div>
-        <label for="vPurpose" class="text-[10px] font-bold uppercase text-slate-500">Purpose <span class="mandatory-star">*</span></label>
-        <input type="text" id="vPurpose" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Reason for visit">
-        <div id="vPurpose-error" class="error-msg">Purpose is required</div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3">
+      <div class="masthead-profile">
+        <div class="masthead-portrait" role="img" aria-label="Commissioner portrait"></div>
         <div>
-          <label for="vIdType" class="text-[10px] font-bold uppercase text-slate-500">ID Type</label>
-          <select id="vIdType" class="cyber-input w-full p-4 rounded-xl mt-1">
-            <option value="Aadhaar">Aadhaar</option><option value="PAN Card">PAN</option><option value="DL">License</option>
-            <option value="Passport">Passport</option><option value="Others">Others</option>
-          </select>
-        </div>
-        <div>
-          <label for="vIdLast4" class="text-[10px] font-bold uppercase text-slate-500">ID Last 4 Digits <span class="mandatory-star">*</span></label>
-          <input type="text" id="vIdLast4" maxlength="4" inputmode="numeric" autocomplete="off"
-                 oninput="this.value=this.value.replace(/[^0-9]/g,'').slice(0,4)"
-                 class="cyber-input w-full p-4 rounded-xl mt-1 tracking-widest font-bold" placeholder="e.g. 1234">
-          <div id="vIdLast4-error" class="error-msg">Enter exact 4 digits</div>
+          <div class="masthead-profile-name" data-i18n="C. Vamsi Krishna IPS">C. Vamsi Krishna IPS</div>
+          <div class="masthead-profile-role">
+            <div data-i18n="Commissioner of Police South">Commissioner of Police South</div>
+            <div data-i18n="Bengaluru City">Bengaluru City</div>
+          </div>
         </div>
       </div>
+    </div>
+  </header>
 
-      <div class="grid grid-cols-2 gap-4 mt-2">
-        <div class="cam-container" id="face-cont">
-          <div class="cam-text" id="text1">FACE SCAN<br>Click to start camera</div>
-          <video id="video1" autoplay muted playsinline></video>
-        </div>
-        <div class="cam-container" id="id-cont">
-          <div class="cam-text" id="text2">ID PROOF<br>Click to start camera</div>
-          <video id="video2" autoplay muted playsinline></video>
-        </div>
-      </div>
-      <div id="photo-error" class="error-msg text-center">Both photos are required</div>
-      <div class="grid grid-cols-2 gap-4">
-        <button type="button" onclick="capture('video1','face','text1')" class="bg-slate-700 text-white py-2 rounded-lg text-[10px] font-bold uppercase">Snap Photo</button>
-        <button type="button" onclick="capture('video2','id','text2')" class="bg-slate-700 text-white py-2 rounded-lg text-[10px] font-bold uppercase">Snap ID</button>
-      </div>
-      <button id="submitBtn" type="button" onclick="submitVisitor()" class="btn-emerald w-full py-4 rounded-xl font-black uppercase text-sm shadow-lg mt-2">Notify Officer via WhatsApp</button>
-      <p class="text-[10px] text-slate-400 text-center">Photos and visitor details will be submitted to the VMS server.</p>
-    </form>
-  </aside>
-</div>
+  <div class="flex flex-col lg:flex-row flex-1">
 
-<div id="printableSlip" style="display:none;">
-  <div class="slip-header">
-    <h2 style="margin:0;color:#064e3b;font-size:22px;font-weight:800;">VMS SECURE</h2>
-    <p style="margin:0;font-size:9px;font-weight:bold;text-transform:uppercase;letter-spacing:1.5px;">Official Visitor Gate Pass</p>
-  </div>
-  <div class="visitor-top-row">
-    <img id="printPhoto" src="" alt="Visitor Photo">
-    <div class="visitor-names">
-      <h3 id="printName"></h3><p id="printPhone"></p>
-      <p id="printVisitCount" style="font-size:12px;font-weight:800;color:#059669;margin-top:4px;text-transform:uppercase;"></p>
+    <nav class="sidebar lg:w-[235px] lg:shrink-0 flex flex-row lg:flex-col">
+      <button id="navDashboard" type="button" class="nav-item active" onclick="showView('dashboard')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 1.8 12.2h3V21h5.4v-5.6h3.6V21h5.4v-8.8h3z"/></svg><span data-i18n="Dashboard">Dashboard</span></button>
+      <button id="navEntry" type="button" class="nav-item" onclick="showView('entry')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19 8v6M16 11h6"/></svg><span data-i18n="Visitor Entry">Visitor Entry</span></button>
+      <button id="navHistory" type="button" class="nav-item" onclick="showView('history')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4.5h4.5M12 7.5V12l3 2"/></svg><span data-i18n="Visitor History">Visitor History</span></button>
+      <button id="navReports" type="button" class="nav-item" onclick="showReports()" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 20h2.8V10H4zm6.6 0h2.8V4h-2.8zm6.6 0H20v-7h-2.8z"/></svg><span data-i18n="Reports">Reports</span></button>
+      <button id="manageBtn" type="button" class="nav-item" onclick="window.location.href='officers.html'" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i18n="Settings">Settings</span></button>
+      <button id="navLogout" type="button" class="nav-item" onclick="handleLogout()" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span data-i18n="Logout">Logout</span></button>
+    </nav>
+
+    <div class="main-wrap flex-1 min-w-0 flex flex-col">
+
+      <!-- ===== VIEW: DASHBOARD ===== -->
+      <main id="viewDashboard" class="p-4 md:p-6 pt-3">
+
+        <h2 class="flex items-center gap-3 text-[28px] font-extrabold text-[#0b1f55] mb-4">
+          <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 1.8 12.2h3V21h5.4v-5.6h3.6V21h5.4v-8.8h3z"/></svg><span data-i18n="Dashboard">Dashboard</span></h2>
+
+        <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
+          <div class="stat-card stat-blue"><svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z"/><circle cx="17.2" cy="8.4" r="2.8" opacity=".85"/><path d="M17 14c3 0 5 1.8 5 4.6V20h-4.2c0-2.3-.7-4.1-2.2-5.2.4-.5 1-.8 1.4-.8z" opacity=".85"/></svg><div class="lbl"><span data-i18n="Today&#x27;s Visitors">Today's Visitors</span></div><div id="statToday" class="num">0</div></div>
+          <div class="stat-card stat-green"><svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none"/><path d="m7.6 12.4 3 3 5.8-6" stroke="#0f9b61" stroke-width="2.4"/></svg><div class="lbl"><span data-i18n="Currently Inside">Currently Inside</span></div><div id="statInside" class="num">0</div></div>
+          <div class="stat-card stat-purple"><svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.6 2.2"/></svg><div class="lbl"><span data-i18n="Today&#x27;s Exits">Today's Exits</span></div><div id="statExits" class="num">0</div></div>
+          <div class="stat-card stat-amber"><svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h.01M8 17.5h2M12 17.5h2"/></svg><div class="lbl"><span data-i18n="Pending Approvals">Pending Approvals</span></div><div id="statPending" class="num">0</div></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-[1.45fr_1fr] gap-4 mb-5">
+          <section class="panel p-5">
+            <h3 class="panel-title mb-3"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 20h2.8V10H4zm6.6 0h2.8V4h-2.8zm6.6 0H20v-7h-2.8z"/></svg><span data-i18n="Visitor Trend">Visitor Trend</span></h3>
+            <svg id="trendChart" viewBox="0 0 420 190" class="w-full h-auto"></svg>
+          </section>
+
+          <section class="panel p-5">
+            <h3 class="panel-title mb-5"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 20h2.8V10H4zm6.6 0h2.8V4h-2.8zm6.6 0H20v-7h-2.8z"/></svg><span data-i18n="Purpose Wise Visitors">Purpose Wise Visitors</span></h3>
+            <div class="flex items-center justify-around gap-5 flex-wrap pt-2">
+              <div id="purposePie" class="pie"></div>
+              <div id="purposeLegend" class="space-y-3 min-w-[170px]"></div>
+            </div>
+          </section>
+        </div>
+
+        <div class="grid grid-cols-1">
+          <section class="panel p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="panel-title"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z"/><circle cx="17.2" cy="8.4" r="2.8" opacity=".85"/><path d="M17 14c3 0 5 1.8 5 4.6V20h-4.2c0-2.3-.7-4.1-2.2-5.2.4-.5 1-.8 1.4-.8z" opacity=".85"/></svg><span data-i18n="Recent Visitors">Recent Visitors</span></h3>
+              <button type="button" onclick="showView('history')" class="text-[#1d4ed8] text-sm font-semibold hover:underline inline-flex items-center gap-1"><span data-i18n="View All">View All</span><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+            </div>
+            <div class="overflow-x-auto rounded-lg border border-[#e3eaf7] bg-white">
+              <table class="rv-table">
+                <thead><tr><th style="width:44px">#</th><th><span data-i18n="Name">Name</span></th><th><span data-i18n="Purpose">Purpose</span></th><th><span data-i18n="Time">Time</span></th><th class="text-center"><span data-i18n="Time Out">Time Out</span></th><th class="text-center"><span data-i18n="Status">Status</span></th><th class="text-center"><span data-i18n="Actions">Actions</span></th></tr></thead>
+                <tbody id="recentBody"><tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs font-semibold"><span data-i18n="Loading...">Loading...</span></td></tr></tbody>
+              </table>
+            </div>
+          </section>
+
+        </div>
+      </main>
+
+      <!-- ===== VIEW: VISITOR HISTORY (full live feed) ===== -->
+      <main id="viewHistory" class="hidden p-4 md:p-6 pt-3">
+        <h2 class="flex items-center gap-3 text-[28px] font-extrabold text-[#0b1f55] mb-4">
+          <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4.5h4.5M12 7.5V12l3 2"/></svg><span data-i18n="Visitor History">Visitor History</span></h2>
+
+        <section class="panel overflow-hidden flex flex-col">
+          <div class="p-5 border-b border-[#e3eaf7] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <h3 class="panel-title"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z"/><circle cx="17.2" cy="8.4" r="2.8" opacity=".85"/><path d="M17 14c3 0 5 1.8 5 4.6V20h-4.2c0-2.3-.7-4.1-2.2-5.2.4-.5 1-.8 1.4-.8z" opacity=".85"/></svg><span data-i18n="Live Activity Feed">Live Activity Feed</span></h3>
+              <p class="text-[10px] text-slate-400 font-semibold mt-1 uppercase"><span data-i18n="Visitor entry monitoring system">Visitor entry monitoring system</span></p>
+            </div>
+            <div class="flex items-center space-x-3">
+              <button id="clearDashboardBtn" type="button" onclick="clearDashboard()"
+                      class="hidden bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase hover:bg-red-600 hover:text-white transition-all"><span data-i18n="Clear Dashboard">Clear Dashboard</span></button>
+              <button type="button" onclick="refreshVisitorTable()" class="text-[#1d4ed8] text-sm font-semibold hover:underline inline-flex items-center gap-1"><span data-i18n="Refresh Feed">Refresh Feed</span><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto bg-white">
+            <table class="w-full text-left min-w-[950px]">
+              <thead class="bg-[#eef3fd] text-[11px] font-bold uppercase text-[#0b1f55]">
+              <tr>
+                <th class="p-4"><span data-i18n="Visitor Details">Visitor Details</span></th>
+                <th class="p-4"><span data-i18n="Photo">Photo</span></th>
+                <th class="p-4"><span data-i18n="Visit &amp; ID Info">Visit &amp; ID Info</span></th>
+                <th class="p-4 text-center"><span data-i18n="Time In">Time In</span></th>
+                <th class="p-4 text-center"><span data-i18n="Time Out">Time Out</span></th>
+                <th class="p-4 text-center"><span data-i18n="Status / Decision">Status / Decision</span></th>
+                <th class="p-4 text-center"><span data-i18n="Actions">Actions</span></th>
+              </tr>
+              </thead>
+              <tbody id="vTableBody" class="divide-y divide-slate-100">
+              <tr><td colspan="7" class="p-10 text-center text-slate-400 text-xs font-bold uppercase"><span data-i18n="Loading visitor records...">Loading visitor records...</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="p-4 bg-[#f3f7fe] border-t border-[#e3eaf7] flex justify-between items-center">
+            <span class="text-[10px] text-slate-400 font-bold uppercase"><span data-i18n="Automatic refresh: 10 seconds">Automatic refresh: 10 seconds</span></span>
+            <span id="visitorCount" class="text-[10px] text-[#1d4ed8] font-extrabold uppercase"><span data-i18n="Total Visitors">Total Visitors</span>: <span id="visitorCountValue">0</span></span>
+          </div>
+        </section>
+      </main>
+
+      <main id="entryShell" class="hidden p-4 md:p-6">
+        <div class="entry-heading">
+          <div>
+            <h2><span data-i18n="Visitor Entry">Visitor Entry</span></h2>
+            <p><span data-i18n="Please provide the required details to proceed">Please provide the required details to proceed</span></p>
+          </div>
+          <button type="button" onclick="showView('dashboard')" class="entry-back">
+            <span aria-hidden="true">←</span><span data-i18n="Dashboard">Dashboard</span></button>
+        </div>
+        <section id="entrySection" class="panel entry-card">
+          <div class="entry-card-heading">
+            <h3><span data-i18n="Visitor information">Visitor information</span></h3>
+            <p><span data-i18n="Fields marked * are mandatory">Fields marked * are mandatory</span></p>
+          </div>
+          <form id="visitorForm" onsubmit="event.preventDefault(); submitVisitor();">
+
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vPhone"><span data-i18n="Mobile Number">Mobile Number</span><span class="mandatory-star">*</span></label>
+                <input type="tel" id="vPhone" maxlength="15" oninput="handlePhoneLookup(this.value)" class="cyber-input fld" placeholder="Enter mobile number" data-i18n-placeholder="Enter mobile number" autocomplete="off"><div id="vPhone-error" class="error-msg"><span data-i18n="Enter a valid phone number">Enter a valid phone number</span></div>
+                <div id="visitHistoryBanner" class="hidden mt-2 p-3 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-between gap-2">
+                  <div>
+                    <div class="text-[11px] font-extrabold uppercase text-[#0f2a6b]" id="visitBannerTitle"><span data-i18n="First-Time Visitor">First-Time Visitor</span></div>
+                    <div class="text-[11px] font-semibold text-blue-700" id="visitBannerSub">Previous Visits: 0 | Current: 1st Visit</div>
+                  </div>
+                  <button type="button" id="viewLookupHistoryBtn"
+                          onclick="openHistoryModal(document.getElementById('vPhone').value.trim())"
+                          class="hidden bg-[#0f2a6b] text-white text-[10px] font-bold uppercase px-2.5 py-1.5 rounded-lg hover:bg-[#1d4ed8]"><span data-i18n="History">History</span></button>
+                </div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vName"><span data-i18n="Visitor Name">Visitor Name</span><span class="mandatory-star">*</span></label>
+                <input type="text" id="vName" maxlength="120" class="cyber-input fld" placeholder="Enter visitor name" data-i18n-placeholder="Enter visitor name"><div id="vName-error" class="error-msg"><span data-i18n="Visitor name is required">Visitor name is required</span></div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vPoliceStation"><span data-i18n="Grievance Returning to PS">Grievance Returning to PS</span><span class="mandatory-star">*</span></label>
+                <select id="vPoliceStation" class="cyber-input fld"><option value="" data-i18n="Please select a police station">Please select a police station</option>
+                  <option value="Akkur Police Station" data-i18n="Akkur Police Station">Akkur Police Station</option>
+                  <option value="Bidadi Police Station" data-i18n="Bidadi Police Station">Bidadi Police Station</option>
+                  <option value="CEN Police Station" data-i18n="CEN Police Station">CEN Police Station</option>
+                  <option value="Channapatna Police Station" data-i18n="Channapatna Police Station">Channapatna Police Station</option>
+                  <option value="Harohalli Police Station" data-i18n="Harohalli Police Station">Harohalli Police Station</option>
+                  <option value="Ijoor Police Station" data-i18n="Ijoor Police Station">Ijoor Police Station</option>
+                  <option value="Kaggalipura Police Station" data-i18n="Kaggalipura Police Station">Kaggalipura Police Station</option>
+                  <option value="Kanakapura Police Station" data-i18n="Kanakapura Police Station">Kanakapura Police Station</option>
+                  <option value="Kodihalli Police Station" data-i18n="Kodihalli Police Station">Kodihalli Police Station</option>
+                  <option value="Kudur Police Station" data-i18n="Kudur Police Station">Kudur Police Station</option>
+                  <option value="M.K. Doddi Police Station" data-i18n="M.K. Doddi Police Station">M.K. Doddi Police Station</option>
+                  <option value="Magadi Police Station" data-i18n="Magadi Police Station">Magadi Police Station</option>
+                  <option value="Ramanagara Police Station" data-i18n="Ramanagara Police Station">Ramanagara Police Station</option>
+                  <option value="Sathanur Police Station" data-i18n="Sathanur Police Station">Sathanur Police Station</option>
+                  <option value="Tavarekere Police Station" data-i18n="Tavarekere Police Station">Tavarekere Police Station</option>
+                  <option value="Women Police Station" data-i18n="Women Police Station">Women Police Station</option></select><div id="vPoliceStation-error" class="error-msg"><span data-i18n="Please select a police station">Please select a police station</span></div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vPurpose"><span data-i18n="Organization / Purpose">Organization / Purpose</span><span class="mandatory-star">*</span></label>
+                <select id="vPurpose" class="cyber-input fld"><option value="" data-i18n="Select Purpose">Select Purpose</option>
+                  <option value="Official Meeting" data-i18n="Official Meeting">Official Meeting</option>
+                  <option value="Personal Meeting" data-i18n="Personal Meeting">Personal Meeting</option>
+                  <option value="Complaint" data-i18n="Complaint">Complaint</option>
+                  <option value="Enquiry" data-i18n="Enquiry">Enquiry</option>
+                  <option value="Document Verification" data-i18n="Document Verification">Document Verification</option>
+                  <option value="Investigation Related" data-i18n="Investigation Related">Investigation Related</option>
+                  <option value="Legal Consultation" data-i18n="Legal Consultation">Legal Consultation</option>
+                  <option value="Other" data-i18n="Other">Other</option></select><div id="vPurpose-error" class="error-msg"><span data-i18n="Purpose is required">Purpose is required</span></div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vOfficer"><span data-i18n="Whom to Meet">Whom to Meet</span><span class="mandatory-star">*</span></label>
+                <select id="vOfficer" class="cyber-input fld"><option value="" data-i18n="Loading Officers...">Loading Officers...</option></select><div id="vOfficer-error" class="error-msg"><span data-i18n="Please select an officer">Please select an officer</span></div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vVisitDate"><span data-i18n="Visit Date &amp; Time">Visit Date &amp; Time</span></label>
+                <div class="flex mt-1">
+                  <input type="text" id="vVisitDate" readonly tabindex="-1" class="fld-ro" value="">
+                  <span class="cal-btn"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.2"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h.01M8 17.5h2M12 17.5h2"/></svg></span>
+                </div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vIdType"><span data-i18n="ID Type">ID Type</span><span class="mandatory-star">*</span></label>
+                <select id="vIdType" class="cyber-input fld"><option value="" data-i18n="Select ID Type">Select ID Type</option>
+                  <option value="Aadhaar" data-i18n="Aadhaar">Aadhaar</option>
+                  <option value="PAN" data-i18n="PAN">PAN</option>
+                  <option value="License" data-i18n="Driving License">Driving License</option>
+                  <option value="Passport" data-i18n="Passport">Passport</option>
+                  <option value="Voter ID" data-i18n="Voter ID">Voter ID</option>
+                  <option value="Others" data-i18n="Others">Others</option></select><div id="vIdType-error" class="error-msg"><span data-i18n="Please select an ID type">Please select an ID type</span></div>
+              </div>
+            </div>
+            <div class="frow">
+              <div class="fbody">
+                <label class="flabel" for="vIdLast4"><span data-i18n="ID Last 4 Digits">ID Last 4 Digits</span><span class="mandatory-star">*</span></label>
+                <input type="text" id="vIdLast4" maxlength="4" inputmode="numeric" pattern="[0-9]{4}" class="cyber-input fld" placeholder="Enter exact 4 digits" data-i18n-placeholder="Enter exact 4 digits"><div id="vIdLast4-error" class="error-msg"><span data-i18n="Enter exactly 4 digits">Enter exactly 4 digits</span></div>
+              </div>
+            </div>
+            <div class="frow entry-photo">
+              <div class="fbody">
+                <div class="flabel" data-i18n="Face Photo">Face Photo</div>
+                <div class="camera-grid">
+                  <div class="camera-panel">
+                    <h4><span data-i18n="Live camera">Live camera</span></h4>
+                    <div id="face-cont" class="cam-container">
+                      <div id="face-placeholder" class="cam-text" data-i18n="Face Camera Preview">Face Camera Preview</div>
+                      <video id="faceVideo" autoplay playsinline></video>
+                    </div>
+                  </div>
+                  <div class="camera-panel">
+                    <h4><span data-i18n="Captured photo">Captured photo</span></h4>
+                    <div class="cam-container">
+                      <div id="face-empty" class="cam-text"><span data-i18n="No photo captured">No photo captured</span></div>
+                      <canvas id="canvas" class="hidden"></canvas>
+                    </div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mt-2">
+                  <button type="button" id="openFaceCamera" onclick="startCam()" class="cam-btn"><span data-i18n="Open Camera">Open Camera</span></button>
+                  <button type="button" id="snapFacePhoto" onclick="capture()" disabled class="cam-btn cam-btn-primary"><span data-i18n="Snap Photo">Snap Photo</span></button>
+                </div>
+                <div id="photo-error" class="error-msg"><span data-i18n="Visitor face photo is required">Visitor face photo is required</span></div>
+              </div>
+            </div>
+
+            <div class="entry-actions">
+              <button id="submitBtn" type="submit" class="btn-submit w-full">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span data-i18n="Submit Entry">Submit Entry</span></button>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <img src="/images/skyline.png" alt="" class="skyline-img"  onerror="if(!this.dataset.r){this.dataset.r=1;this.src='images/skyline.png';}">
     </div>
   </div>
-  <div class="visitor-details-grid">
-    <div class="grid-row"><div class="label">To Meet:</div><div class="value" id="printOfficer"></div></div>
-    <div class="grid-row"><div class="label">Police Station:</div><div class="value" id="printPoliceStation"></div></div>
-    <div class="grid-row"><div class="label">Purpose:</div><div class="value" id="printPurpose"></div></div>
-    <div class="grid-row"><div class="label">ID (Last 4):</div><div class="value" id="printIdInfo"></div></div>
-    <div class="grid-row"><div class="label">Decision:</div><div class="value" id="printDecision"></div></div>
-    <div class="grid-row"><div class="label">Time In:</div><div class="value" id="printTime"></div></div>
-  </div>
-  <div class="slip-footer"><p>Authorized Entry Only. This pass must be returned at the exit gate.</p></div>
+
+  <footer class="foot-bar">
+    <div class="flex items-center gap-5 max-w-4xl mx-auto">
+      <span class="gold-rule"></span>
+      <span class="tagline text-white text-xl md:text-2xl whitespace-nowrap"><span data-i18n="Safety • Service • Security">Safety &nbsp;&bull;&nbsp; Service &nbsp;&bull;&nbsp; Security</span></span>
+      <span class="gold-rule"></span>
+    </div>
+  </footer>
 </div>
 
-<canvas id="canvas" style="display:none;"></canvas>
+<section id="printableSlip">
+  <div class="pass-header"><img src="/images/visitor-pass-reference.png" alt="Bengaluru City Police"></div>
+
+  <div class="pass-body">
+    <h1 class="pass-title"><span lang="en">Visitor Pass</span> <span aria-hidden="true">|</span> <span lang="kn">ಸಂದರ್ಶಕರ ಪ್ರವೇಶ ಪತ್ರ</span></h1>
+
+    <div class="pass-visitor">
+      <div class="pass-photo-frame">
+        <span class="pass-photo-placeholder" data-i18n="Photo unavailable">Photo unavailable</span>
+        <img id="printPhoto" alt="Visitor photo" hidden>
+      </div>
+      <div class="pass-identity">
+        <h2 id="printName"></h2>
+        <p id="printPhone"></p>
+      </div>
+      <div class="pass-visit-count">
+        <span data-i18n="Total Previous Visits">Total Previous Visits</span>
+        <span id="printVisitCount"></span>
+      </div>
+    </div>
+
+    <section class="pass-meeting">
+      <h2 data-i18n="To Meet">To Meet</h2>
+      <div id="printOfficer"></div>
+      <div id="printOfficerDepartment" class="pass-officer-department" hidden></div>
+    </section>
+
+    <dl class="pass-details">
+    <div class="pass-detail" data-icon="!"><dt data-i18n="Grievance Returning to PS">Grievance Returning to PS</dt><dd id="printPoliceStation"></dd></div>
+    <div class="pass-detail" data-icon="◇"><dt data-i18n="Purpose">Purpose</dt><dd id="printPurpose"></dd></div>
+    <div class="pass-detail" data-icon="▦"><dt data-i18n="Last Visit">Last Visit</dt><dd id="printLastVisit"></dd></div>
+    <div class="pass-detail" data-icon="▦"><dt data-i18n="Visit Date &amp; Time">Visit Date &amp; Time</dt><dd id="printTime"></dd></div>
+    <div class="pass-detail" data-icon="▤"><dt data-i18n="ID Details">ID Details</dt><dd id="printIdDetails"></dd></div>
+    <div class="pass-detail" data-icon="✓"><dt data-i18n="Logged By">Logged By</dt><dd id="printLoggedBy"></dd></div>
+    </dl>
+    <div id="printAuthorization" class="pass-authorization">
+      <span id="printStatusIcon" aria-hidden="true"></span>
+      <div><div id="printStatusEnglish" lang="en"></div><div id="printStatusKannada" lang="kn"></div></div>
+    </div>
+  </div>
+
+  <div class="pass-footer"><img src="/images/visitor-pass-reference.png" alt="VMS Secure, Official Visitor Management System"></div>
+</section>
 
 <script>
-  let faceBlob = null;
-  let idBlob = null;
-  let lookupTimeout = null;
-  let activeStreams = { video1: null, video2: null };
-  let isSubmitting = false;
-  let isRefreshing = false;
+    const kannadaText = {
+        "ID Details": "ಗುರುತಿನ ಚೀಟಿಯ ವಿವರಗಳು",
+        "Photo unavailable": "ಭಾವಚಿತ್ರ ಲಭ್ಯವಿಲ್ಲ",
+        "Total Previous Visits": "ಒಟ್ಟು ಹಿಂದಿನ ಭೇಟಿಗಳು",
+        "To Meet": "ಭೇಟಿಯಾಗುವವರು",
+        "Last Visit": "ಕೊನೆಯ ಭೇಟಿ",
+        "First Visit": "ಮೊದಲ ಭೇಟಿ",
+        "C. Vamsi Krishna IPS": "ಸಿ. ವಂಶಿ ಕೃಷ್ಣ ಐಪಿಎಸ್",
+        "Commissioner of Police South": "ದಕ್ಷಿಣ ವಿಭಾಗದ ಪೊಲೀಸ್ ಆಯುಕ್ತರು",
+        "Bengaluru City": "ಬೆಂಗಳೂರು ನಗರ",
+        "Bangalore City Police": "ಬೆಂಗಳೂರು ನಗರ ಪೊಲೀಸ್",
+        "Visitor Management System": "ಸಂದರ್ಶಕರ ನಿರ್ವಹಣಾ ವ್ಯವಸ್ಥೆ (VMS)",
+        "Safety • Service • Security": "ರಕ್ಷಣೆ • ಸೇವೆ • ಭದ್ರತೆ",
+        "Admin": "ನಿರ್ವಾಹಕರು",
+        "Dashboard": "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
+        "Visitor Entry": "ಸಂದರ್ಶಕರ ನೋಂದಣಿ",
+        "Visitor History": "ಸಂದರ್ಶಕರ ಇತಿಹಾಸ",
+        "Gate Pass": "ಪ್ರವೇಶ ಪತ್ರ",
+        "Logout": "ಲಾಗ್ ಔಟ್",
+        "Today's Visitors": "ಇಂದಿನ ಸಂದರ್ಶಕರು",
+        "Currently Inside": "ಪ್ರಸ್ತುತ ಒಳಗಿರುವವರು",
+        "Today's Exits": "ಇಂದಿನ ನಿರ್ಗಮನಗಳು",
+        "Pending Approvals": "ಬಾಕಿ ಇರುವ ಅನುಮೋದನೆಗಳು",
+        "Recent Visitors": "ಇತ್ತೀಚಿನ ಸಂದರ್ಶಕರು",
+        "View All": "ಎಲ್ಲವನ್ನೂ ವೀಕ್ಷಿಸಿ",
+        "Committed to a Safer Bengaluru": "ಸುರಕ್ಷಿತ ಬೆಂಗಳೂರಿಗಾಗಿ ಬದ್ಧ",
+        "Name": "ಹೆಸರು",
+        "Purpose": "ಉದ್ದೇಶ",
+        "Time": "ಸಮಯ",
+        "Status": "ಸ್ಥಿತಿ",
+        "Visitor Details": "ಸಂದರ್ಶಕರ ವಿವರಗಳು",
+        "Photo": "ಭಾವಚಿತ್ರ",
+        "Visit & ID Info": "ಭೇಟಿ ಮತ್ತು ಗುರುತಿನ ಚೀಟಿ ಮಾಹಿತಿ",
+        "Time In": "ಪ್ರವೇಶ ಸಮಯ",
+        "Time Out": "ನಿರ್ಗಮನ ಸಮಯ",
+        "Logged By": "ನೋಂದಾಯಿಸಿದವರು",
+        "Not recorded": "ದಾಖಲಾಗಿಲ್ಲ",
+        "Status / Decision": "ಸ್ಥಿತಿ / ನಿರ್ಧಾರ",
+        "Actions": "ಕ್ರಿಯೆಗಳು",
+        "Visitor entry monitoring system": "ಸಂದರ್ಶಕರ ಪ್ರವೇಶ ಮೇಲ್ವಿಚಾರಣಾ ವ್ಯವಸ್ಥೆ",
+        "Clear Dashboard": "ದಾಖಲೆಗಳನ್ನು ತೆರವುಗೊಳಿಸಿ",
+        "Refresh Feed": "ಮಾಹಿತಿ ನವೀಕರಿಸಿ",
+        "Please provide the required details to proceed": "ಮುಂದುವರಿಯಲು ಅಗತ್ಯವಿರುವ ವಿವರಗಳನ್ನು ನೀಡಿ",
+        "Enter visitor name": "ಸಂದರ್ಶಕರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+        "First-Time Visitor": "ಮೊದಲ ಬಾರಿಯ ಸಂದರ್ಶಕರು",
+        "Please select a police station": "ಪೊಲೀಸ್ ಠಾಣೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "Select Purpose": "ಉದ್ದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "Please select an officer": "ಅಧಿಕಾರಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "Visit Date & Time": "ಭೇಟಿಯ ದಿನಾಂಕ ಮತ್ತು ಸಮಯ",
+        "Select ID Type": "ಗುರುತಿನ ಚೀಟಿಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "Enter exactly 4 digits": "ಸರಿಯಾಗಿ 4 ಅಂಕೆಗಳನ್ನು ನಮೂದಿಸಿ",
+        "Face Photo": "ಮುಖದ ಭಾವಚಿತ್ರ",
+        "Open Camera": "ಕ್ಯಾಮೆರಾ ತೆರೆಯಿರಿ",
+        "Snap Photo": "ಫೋಟೋ ತೆಗೆಯಿರಿ",
+        "Submit Entry": "ನೋಂದಣಿ ಸಲ್ಲಿಸಿ",
+        "Visitor Name": "ಸಂದರ್ಶಕರ ಹೆಸರು",
+        "Mobile Number": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ",
+        "Grievance Returning to PS": "ಅಹವಾಲನ್ನು ಹಿಂತಿರುಗಿಸುವ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Organization / Purpose": "ಸಂಸ್ಥೆ / ಭೇಟಿಯ ಉದ್ದೇಶ",
+        "Whom to Meet": "ಯಾರನ್ನು ಭೇಟಿಯಾಗಬೇಕು",
+        "ID Type": "ಗುರುತಿನ ಚೀಟಿಯ ವಿಧ",
+        "ID Last 4 Digits": "ಗುರುತಿನ ಚೀಟಿಯ ಕೊನೆಯ 4 ಅಂಕೆಗಳು",
+        "Reports": "ವರದಿಗಳು",
+        "Settings": "ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+        "Officer": "ಅಧಿಕಾರಿ",
+        "Visitor Trend": "ಸಂದರ್ಶಕರ ಪ್ರವೃತ್ತಿ",
+        "Purpose Wise Visitors": "ಉದ್ದೇಶವಾರು ಸಂದರ್ಶಕರು",
+        "Live Activity Feed": "ನೇರ ಚಟುವಟಿಕೆ ಮಾಹಿತಿ",
+        "Total Visitors": "ಒಟ್ಟು ಸಂದರ್ಶಕರು",
+        "Automatic refresh: 10 seconds": "ಪ್ರತಿ 10 ಸೆಕೆಂಡಿಗೆ ಸ್ವಯಂ ನವೀಕರಣ",
+        "Loading...": "ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
+        "Loading visitor records...": "ಸಂದರ್ಶಕರ ದಾಖಲೆಗಳು ಲೋಡ್ ಆಗುತ್ತಿವೆ…",
+        "Visitor information": "ಸಂದರ್ಶಕರ ಮಾಹಿತಿ",
+        "Fields marked * are mandatory": "* ಗುರುತಿಸಿದ ಕ್ಷೇತ್ರಗಳು ಕಡ್ಡಾಯ",
+        "Enter mobile number": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
+        "Enter exact 4 digits": "ಸರಿಯಾಗಿ 4 ಅಂಕೆಗಳನ್ನು ನಮೂದಿಸಿ",
+        "Visitor name is required": "ಸಂದರ್ಶಕರ ಹೆಸರು ಕಡ್ಡಾಯ",
+        "Enter a valid phone number": "ಮಾನ್ಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ",
+        "Purpose is required": "ಭೇಟಿಯ ಉದ್ದೇಶ ಕಡ್ಡಾಯ",
+        "Please select an ID type": "ಗುರುತಿನ ಚೀಟಿಯ ವಿಧವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "Visitor face photo is required": "ಸಂದರ್ಶಕರ ಮುಖದ ಭಾವಚಿತ್ರ ಕಡ್ಡಾಯ",
+        "History": "ಇತಿಹಾಸ",
+        "Loading Officers...": "ಅಧಿಕಾರಿಗಳ ಪಟ್ಟಿ ಲೋಡ್ ಆಗುತ್ತಿದೆ…",
+        "Select officer / department": "ಅಧಿಕಾರಿ / ಇಲಾಖೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
+        "No officers available": "ಅಧಿಕಾರಿಗಳು ಲಭ್ಯವಿಲ್ಲ",
+        "Unable to load officers": "ಅಧಿಕಾರಿಗಳ ಪಟ್ಟಿಯನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
+        "Face Camera Preview": "ಕ್ಯಾಮೆರಾ ಪೂರ್ವವೀಕ್ಷಣೆ",
+        "FACE CAPTURED ✓": "ಭಾವಚಿತ್ರ ತೆಗೆಯಲಾಗಿದೆ ✓",
+        "Live camera": "ನೇರ ಕ್ಯಾಮೆರಾ",
+        "Captured photo": "ತೆಗೆದ ಭಾವಚಿತ್ರ",
+        "No photo captured": "ಇನ್ನೂ ಭಾವಚಿತ್ರ ತೆಗೆದಿಲ್ಲ",
+        "Registering Visitor...": "ಸಂದರ್ಶಕರ ನೋಂದಣಿ ನಡೆಯುತ್ತಿದೆ…",
+        "View ID Proof": "ಗುರುತಿನ ದಾಖಲೆ ನೋಡಿ",
+        "Check Out": "ನಿರ್ಗಮನ ದಾಖಲಿಸಿ",
+        "No visitor records found": "ಸಂದರ್ಶಕರ ದಾಖಲೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
+        "No visitors yet": "ಇನ್ನೂ ಸಂದರ್ಶಕರಿಲ್ಲ",
+        "Inside": "ಒಳಗೆ",
+        "Exit": "ನಿರ್ಗಮಿಸಿದ್ದಾರೆ",
+        "Rejected": "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",
+        "PENDING": "ಬಾಕಿ",
+        "APPROVED": "ಅನುಮೋದಿಸಲಾಗಿದೆ",
+        "REJECTED": "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",
+        "COMPLETED": "ಪೂರ್ಣಗೊಂಡಿದೆ",
+        "Official Meeting": "ಅಧಿಕೃತ ಭೇಟಿ",
+        "Personal Meeting": "ವೈಯಕ್ತಿಕ ಭೇಟಿ",
+        "Complaint": "ದೂರು",
+        "Enquiry": "ವಿಚಾರಣೆ",
+        "Document Verification": "ದಾಖಲೆ ಪರಿಶೀಲನೆ",
+        "Investigation Related": "ತನಿಖೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ",
+        "Legal Consultation": "ಕಾನೂನು ಸಮಾಲೋಚನೆ",
+        "Other": "ಇತರೆ",
+        "Others": "ಇತರೆ",
+        "Aadhaar": "ಆಧಾರ್",
+        "PAN": "ಪ್ಯಾನ್",
+        "Driving License": "ಚಾಲನಾ ಪರವಾನಗಿ",
+        "Passport": "ಪಾಸ್‌ಪೋರ್ಟ್",
+        "Voter ID": "ಮತದಾರರ ಗುರುತಿನ ಚೀಟಿ",
+        "Akkur Police Station": "ಅಕ್ಕೂರು ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Bidadi Police Station": "ಬಿಡದಿ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "CEN Police Station": "ಸಿಇಎನ್ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Channapatna Police Station": "ಚನ್ನಪಟ್ಟಣ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Harohalli Police Station": "ಹಾರೋಹಳ್ಳಿ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Ijoor Police Station": "ಇಜೂರು ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Kaggalipura Police Station": "ಕಗ್ಗಲಿಪುರ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Kanakapura Police Station": "ಕನಕಪುರ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Kodihalli Police Station": "ಕೋಡಿಹಳ್ಳಿ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Kudur Police Station": "ಕುದೂರು ಪೊಲೀಸ್ ಠಾಣೆ",
+        "M.K. Doddi Police Station": "ಎಂ.ಕೆ. ದೊಡ್ಡಿ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Magadi Police Station": "ಮಾಗಡಿ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Ramanagara Police Station": "ರಾಮನಗರ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Sathanur Police Station": "ಸಾತನೂರು ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Tavarekere Police Station": "ತಾವರೆಕೆರೆ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Women Police Station": "ಮಹಿಳಾ ಪೊಲೀಸ್ ಠಾಣೆ",
+        "Print Pass": "ಪ್ರವೇಶ ಪತ್ರ ಮುದ್ರಿಸಿ",
+        "Closed": "ಮುಕ್ತಾಯಗೊಂಡಿದೆ",
+        "Unable to load visitor records. Please refresh.": "ಸಂದರ್ಶಕರ ದಾಖಲೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ನವೀಕರಿಸಿ.",
+        "MEET PA – OFFICER UNAVAILABLE": "ಅಧಿಕಾರಿ ಲಭ್ಯವಿಲ್ಲ – ಆಪ್ತ ಸಹಾಯಕರನ್ನು ಭೇಟಿಯಾಗಿ",
+        "Officer unavailable. Please meet the PA.": "ಅಧಿಕಾರಿ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಆಪ್ತ ಸಹಾಯಕರನ್ನು ಭೇಟಿಯಾಗಿ.",
+        "The Reports module has not been connected yet.": "ವರದಿಗಳ ವಿಭಾಗವನ್ನು ಇನ್ನೂ ಸಂಪರ್ಕಿಸಲಾಗಿಲ್ಲ."
+    };
 
-  const $ = id => document.getElementById(id);
-
-  function escapeHtml(value) {
-    return String(value ?? '').replace(/[&<>"']/g, ch => ({
-      '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
-    }[ch]));
-  }
-
-  function formatOrdinal(value) {
-    const num = parseInt(value, 10) || 1;
-    const mod100 = num % 100;
-    if (mod100 >= 11 && mod100 <= 13) return num + 'th';
-    return num + ({1:'st', 2:'nd', 3:'rd'}[num % 10] || 'th');
-  }
-
-  function handleLogout() {
-    stopAllCameras();
-    sessionStorage.clear();
-    window.location.href = 'login.html';
-  }
-
-  window.addEventListener('DOMContentLoaded', () => {
-    if (sessionStorage.getItem('userRole') !== 'ADMIN') $('manageBtn').style.display = 'none';
-    refreshVisitorTable();
-    loadOfficerDropdown();
-    window.setInterval(refreshVisitorTable, 10000);
-
-    $('face-cont').addEventListener('click', () => startCam('video1', 'text1'));
-    $('id-cont').addEventListener('click', () => startCam('video2', 'text2'));
-    $('vTableBody').addEventListener('click', handleTableAction);
-    window.addEventListener('beforeunload', stopAllCameras);
-  });
-
-  async function loadOfficerDropdown() {
-    const dropdown = $('vOfficer');
+    const languageToggle = document.getElementById('languageToggle');
+    let dashboardLanguage = 'en';
     try {
-      const res = await fetch('/api/officers/list', { headers: { 'Accept': 'application/json' } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const officers = await res.json();
-      dropdown.innerHTML = '<option value="" disabled selected>Select Officer</option>';
-      if (!Array.isArray(officers) || officers.length === 0) {
-        dropdown.innerHTML = '<option value="" disabled selected>No officers available</option>';
-        return;
-      }
-      officers.forEach(officer => {
-        const name = officer.name || '';
-        if (!name) return;
-        const option = document.createElement('option');
-        option.value = name;
-        option.textContent = officer.department ? `${name} (${officer.department})` : name;
-        dropdown.appendChild(option);
-      });
-    } catch (error) {
-      console.error('Officer load failed:', error);
-      dropdown.innerHTML = '<option value="" disabled selected>Unable to load officers</option>';
-    }
-  }
-
-  function handlePhoneLookup(rawPhone) {
-    clearTimeout(lookupTimeout);
-    const mobile = rawPhone.trim();
-    const banner = $('visitHistoryBanner');
-    const historyBtn = $('viewLookupHistoryBtn');
-    if (mobile.length < 6) {
-      banner.classList.add('hidden');
-      historyBtn.classList.add('hidden');
-      return;
+        if (localStorage.getItem('dashboardLanguage') === 'kn') dashboardLanguage = 'kn';
+    } catch {
+        // The language switch still works when storage is unavailable.
     }
 
-    lookupTimeout = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/visitors/history?mobileNumber=${encodeURIComponent(mobile)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        banner.classList.remove('hidden');
+    function uiText(english) {
+        return dashboardLanguage === 'kn' ? (kannadaText[english] || english) : english;
+    }
 
-        if ((Number(data.previousVisitCount) || 0) > 0) {
-          $('visitBannerTitle').textContent = `Returning Visitor Found (${data.lastKnownName || 'Verified'})`;
-          $('visitBannerSub').textContent = `Previous Visits: ${data.previousVisitCount} | Current: ${formatOrdinal(data.currentVisitNumber)} Visit`;
-          historyBtn.classList.remove('hidden');
+    function applyDashboardLanguage(root = document) {
+        root.querySelectorAll('[data-i18n]').forEach(element => {
+            element.textContent = uiText(element.dataset.i18n);
+        });
+        root.querySelectorAll('[data-i18n-placeholder]').forEach(element => {
+            element.placeholder = uiText(element.dataset.i18nPlaceholder);
+        });
+    }
 
-          if (!$('vName').value.trim() && data.lastKnownName) $('vName').value = data.lastKnownName;
-          if (!$('vPoliceStation').value && data.lastPoliceStation) {
-            const station = Array.from($('vPoliceStation').options).find(o => o.value === data.lastPoliceStation);
-            if (station) $('vPoliceStation').value = data.lastPoliceStation;
-          }
-        } else {
-          $('visitBannerTitle').textContent = 'New Visitor';
-          $('visitBannerSub').textContent = 'Previous Visits: 0 | Current: 1st Visit';
-          historyBtn.classList.add('hidden');
+    function updateDashboardLanguage() {
+        document.documentElement.lang = dashboardLanguage;
+        languageToggle.setAttribute('aria-checked', String(dashboardLanguage === 'kn'));
+        applyDashboardLanguage();
+    }
+
+    languageToggle.addEventListener('click', () => {
+        dashboardLanguage = dashboardLanguage === 'en' ? 'kn' : 'en';
+        try {
+            localStorage.setItem('dashboardLanguage', dashboardLanguage);
+        } catch {
+            // Keep the language for this visit.
         }
-      } catch (error) {
-        console.error('History lookup failed:', error);
-      }
-    }, 350);
-  }
-
-  async function openHistoryModal(mobileNumber) {
-    if (!mobileNumber) return;
-    try {
-      const res = await fetch(`/api/visitors/history?mobileNumber=${encodeURIComponent(mobileNumber)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-
-      if (!Array.isArray(data.visits) || data.visits.length === 0) {
-        await Swal.fire('Visit History', 'No previous visits recorded for this number.', 'info');
-        return;
-      }
-
-      const rowsHtml = data.visits.map(visit => {
-        const date = visit.visitDate || (visit.checkInTime ? new Date(visit.checkInTime).toLocaleDateString() : 'N/A');
-        const outcome = visit.officerDecision === 'MEET_PA'
-          ? '<span class="text-amber-600 font-bold">Meet PA</span>'
-          : `<span class="font-bold">${escapeHtml(visit.status || 'PENDING')}</span>`;
-        return `<tr class="border-b border-slate-100 text-left">
-          <td class="p-2 font-bold text-[#064e3b]">#${escapeHtml(visit.currentVisitNumber || 1)}</td>
-          <td class="p-2">${escapeHtml(date)}</td><td class="p-2">${escapeHtml(visit.policeStation || 'N/A')}</td>
-          <td class="p-2">${escapeHtml(visit.contactPerson || 'N/A')}</td><td class="p-2">${escapeHtml(visit.purpose || '-')}</td>
-          <td class="p-2">${outcome}</td></tr>`;
-      }).join('');
-
-      await Swal.fire({
-        title: `Visit History (${escapeHtml(data.totalVisitCount ?? data.visits.length)} Total)`,
-        width: '760px',
-        html: `<div class="text-xs text-slate-500 mb-3">Visitor: <b>${escapeHtml(data.lastKnownName || mobileNumber)}</b> (${escapeHtml(mobileNumber)})</div>
-          <div class="max-h-72 overflow-auto border border-slate-200 rounded-xl"><table class="w-full text-[11px]">
-          <thead class="bg-slate-100 text-slate-600 uppercase font-bold"><tr>
-          <th class="p-2 text-left">Visit</th><th class="p-2 text-left">Date</th><th class="p-2 text-left">Police Station</th>
-          <th class="p-2 text-left">Officer</th><th class="p-2 text-left">Purpose</th><th class="p-2 text-left">Outcome</th>
-          </tr></thead><tbody>${rowsHtml}</tbody></table></div>`,
-        confirmButtonColor: '#059669',
-        confirmButtonText: 'Close'
-      });
-    } catch (error) {
-      console.error('Visit history failed:', error);
-      Swal.fire('Error', 'Could not load visit history.', 'error');
-    }
-  }
-
-  async function startCam(videoId, textId) {
-    const video = $(videoId);
-    if (!navigator.mediaDevices?.getUserMedia) {
-      Swal.fire('Camera unavailable', 'Use HTTPS or localhost and allow camera access in your browser.', 'warning');
-      return;
-    }
-    try {
-      stopCamera(videoId);
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
-      activeStreams[videoId] = stream;
-      video.srcObject = stream;
-      await video.play();
-      video.style.display = 'block';
-      $(textId).style.display = 'none';
-    } catch (error) {
-      console.error('Camera access failed:', error);
-      Swal.fire('Camera error', 'Camera access was denied or the camera is unavailable.', 'error');
-    }
-  }
-
-  function stopCamera(videoId) {
-    const stream = activeStreams[videoId];
-    if (stream) stream.getTracks().forEach(track => track.stop());
-    activeStreams[videoId] = null;
-    const video = $(videoId);
-    if (video) {
-      video.pause();
-      video.srcObject = null;
-      video.style.display = 'none';
-    }
-  }
-
-  function stopAllCameras() {
-    stopCamera('video1');
-    stopCamera('video2');
-  }
-
-  function capture(videoId, type, textId) {
-    const video = $(videoId);
-    if (!video.srcObject || !video.videoWidth || !video.videoHeight) {
-      Swal.fire('Camera not started', 'Click the camera panel and wait for the preview before capturing.', 'info');
-      return;
-    }
-    const canvas = $('canvas');
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    canvas.toBlob(blob => {
-      if (!blob) {
-        Swal.fire('Capture failed', 'Could not capture the image. Please try again.', 'error');
-        return;
-      }
-      if (type === 'face') {
-        faceBlob = blob;
-        $('face-cont').classList.remove('input-error');
-      } else {
-        idBlob = blob;
-        $('id-cont').classList.remove('input-error');
-      }
-      stopCamera(videoId);
-      $(textId).textContent = 'CAPTURED ✓';
-      $(textId).style.display = 'flex';
-      $('photo-error').style.display = 'none';
-    }, 'image/jpeg', 0.9);
-  }
-
-  function viewLargePhoto(url, name) {
-    Swal.fire({
-      title: `Visitor: ${name}`,
-      imageUrl: url,
-      imageAlt: 'Visitor Photo',
-      showCloseButton: true,
-      showConfirmButton: false,
-      customClass: { image: 'rounded-2xl border-4 border-[#059669]' }
-    });
-  }
-
-  async function printPass(id) {
-    try {
-      const res = await fetch(`/api/visitors/${encodeURIComponent(id)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const visitor = await res.json();
-
-      $('printName').textContent = visitor.fullName || 'N/A';
-      $('printPhone').textContent = visitor.mobileNumber || 'N/A';
-      $('printVisitCount').textContent = `${formatOrdinal(visitor.currentVisitNumber || 1)} Visit (Previous Visits: ${visitor.previousVisitCount ?? 0})`;
-      $('printOfficer').textContent = visitor.contactPerson || 'N/A';
-      $('printPoliceStation').textContent = visitor.policeStation || 'N/A';
-      $('printPurpose').textContent = visitor.purpose || 'Official Visit';
-      $('printIdInfo').textContent = `${visitor.idType || 'ID'}: XXXX-${visitor.idProofLast4 || visitor.idNumber || '----'}`;
-      $('printDecision').textContent = visitor.officerDecision === 'MEET_PA'
-        ? 'Meet PA – Officer Unavailable' : (visitor.status || 'PENDING');
-      $('printTime').textContent = visitor.checkInTime ? new Date(visitor.checkInTime).toLocaleString() : 'N/A';
-
-      const photo = $('printPhoto');
-      await new Promise(resolve => {
-        let settled = false;
-        const finish = () => { if (!settled) { settled = true; resolve(); } };
-        photo.onload = finish;
-        photo.onerror = finish;
-        photo.src = `/api/visitors/photo/${encodeURIComponent(id)}`;
-        if (photo.complete) finish();
-        setTimeout(finish, 2500);
-      });
-
-      $('printableSlip').style.display = 'block';
-      window.print();
-      $('printableSlip').style.display = 'none';
-    } catch (error) {
-      console.error('Print pass failed:', error);
-      Swal.fire('Error', 'Failed to generate visitor pass.', 'error');
-    }
-  }
-
-  async function checkOutVisitor(id) {
-    const result = await Swal.fire({
-      title: 'Mark as Completed?',
-      text: 'This will record the check-out time for this visitor.',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: '#059669',
-      cancelButtonColor: '#64748b',
-      confirmButtonText: 'Yes, Check-out'
-    });
-    if (!result.isConfirmed) return;
-
-    try {
-      const res = await fetch(`/api/visitors/checkout/${encodeURIComponent(id)}`, { method: 'PUT' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await Swal.fire('Success', 'Visitor checked out.', 'success');
-      refreshVisitorTable();
-    } catch (error) {
-      console.error('Checkout failed:', error);
-      Swal.fire('Error', 'Update failed. Please try again.', 'error');
-    }
-  }
-
-  function handleTableAction(event) {
-    const button = event.target.closest('[data-action]');
-    if (button) {
-      const action = button.dataset.action;
-      const id = button.dataset.id;
-      if (action === 'history') openHistoryModal(button.dataset.mobile);
-      if (action === 'print') printPass(id);
-      if (action === 'checkout') checkOutVisitor(id);
-      return;
-    }
-    const photo = event.target.closest('[data-photo]');
-    if (photo) viewLargePhoto(photo.dataset.photo, photo.dataset.name || 'Visitor');
-  }
-
-  async function refreshVisitorTable() {
-    if (isRefreshing) return;
-    isRefreshing = true;
-    try {
-      const res = await fetch('/api/visitors', { headers: { 'Accept': 'application/json' } });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const visitors = await res.json();
-      if (!Array.isArray(visitors)) throw new Error('Unexpected visitor response');
-
-      if (visitors.length === 0) {
-        $('vTableBody').innerHTML = '<tr><td colspan="6" class="p-8 text-center text-sm text-slate-400">No visitor entries found.</td></tr>';
-        return;
-      }
-
-      $('vTableBody').innerHTML = visitors.map(visitor => {
-        const id = visitor.id ?? visitor.visitorId;
-        const status = visitor.status || 'PENDING';
-        const meetPa = visitor.officerDecision === 'MEET_PA' && status !== 'COMPLETED';
-        let statusClass = 'bg-blue-50 text-blue-600 border-blue-200';
-        let statusLabel = status;
-        if (meetPa) {
-          statusClass = 'bg-amber-50 text-amber-700 border-amber-300';
-          statusLabel = 'MEET PA – OFFICER UNAVAILABLE';
-        } else if (status === 'APPROVED') statusClass = 'bg-emerald-50 text-emerald-600 border-emerald-200';
-        else if (status === 'REJECTED') statusClass = 'bg-red-50 text-red-600 border-red-200';
-        else if (status === 'COMPLETED') statusClass = 'bg-slate-100 text-slate-500 border-slate-300';
-
-        const photoUrl = `/api/visitors/photo/${encodeURIComponent(id)}`;
-        const active = status !== 'COMPLETED' && status !== 'REJECTED';
-        const last4 = visitor.idProofLast4 || visitor.idNumber || 'N/A';
-        const timeIn = visitor.checkInTime
-          ? new Date(visitor.checkInTime).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' }) : '--:--';
-
-        return `<tr class="${status === 'COMPLETED' ? 'opacity-60' : ''} hover:bg-slate-50 transition-colors">
-          <td class="p-5">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-bold text-sm text-slate-800">${escapeHtml(visitor.fullName || 'N/A')}</span>
-              <span class="px-2 py-0.5 rounded-full text-[9px] font-extrabold bg-emerald-100 text-[#064e3b]">${formatOrdinal(visitor.currentVisitNumber || 1)} Visit</span>
-            </div>
-            <div class="text-[11px] text-slate-500">${escapeHtml(visitor.mobileNumber || 'N/A')}</div>
-            <div class="text-[10px] font-semibold text-slate-600 mt-0.5">PS: ${escapeHtml(visitor.policeStation || 'N/A')}</div>
-          </td>
-          <td class="p-5">
-            <img src="${photoUrl}" data-photo="${photoUrl}" data-name="${escapeHtml(visitor.fullName || 'Visitor')}"
-              class="visitor-photo w-12 h-12 rounded-lg object-cover" alt="Visitor photo"
-              onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=Visitor&background=059669&color=fff'">
-          </td>
-          <td class="p-5">
-            <div class="text-[10px] text-slate-400 font-bold uppercase">${escapeHtml(visitor.purpose || 'Visit')}</div>
-            <div class="text-xs text-slate-700 font-semibold">TO: ${escapeHtml(visitor.contactPerson || 'N/A')}</div>
-            <div class="text-[10px] text-slate-500 mt-1">${escapeHtml(visitor.idType || 'ID')}: <span class="font-bold">XXXX-${escapeHtml(last4)}</span> · Prev Visits: <span class="font-bold">${Number(visitor.previousVisitCount) || 0}</span></div>
-          </td>
-          <td class="p-5 text-center text-xs font-medium text-slate-600">${escapeHtml(timeIn)}</td>
-          <td class="p-5 text-center">
-            <span class="inline-block px-3 py-1 rounded-full text-[9px] font-bold border ${statusClass}">${escapeHtml(statusLabel)}</span>
-            ${meetPa ? '<div class="text-[9px] text-amber-700 font-semibold mt-1">Officer unavailable. Please meet the PA.</div>' : ''}
-          </td>
-          <td class="p-5">
-            <div class="flex items-center justify-center space-x-3">
-              <button type="button" data-action="history" data-mobile="${escapeHtml(visitor.mobileNumber || '')}" class="text-slate-400 hover:text-blue-600" title="View Visit History" aria-label="View visit history">◷</button>
-              <button type="button" data-action="print" data-id="${escapeHtml(id)}" class="text-slate-400 hover:text-[#059669]" title="Print Pass" aria-label="Print pass">▤</button>
-              ${active ? `<button type="button" data-action="checkout" data-id="${escapeHtml(id)}" class="text-slate-400 hover:text-red-500" title="Mark Complete" aria-label="Mark complete">✓</button>` : ''}
-            </div>
-          </td>
-        </tr>`;
-      }).join('');
-    } catch (error) {
-      console.error('Visitor refresh failed:', error);
-      if (!$('vTableBody').children.length) {
-        $('vTableBody').innerHTML = '<tr><td colspan="6" class="p-8 text-center text-sm text-red-500">Could not load visitor activity. Please refresh.</td></tr>';
-      }
-    } finally {
-      isRefreshing = false;
-    }
-  }
-
-  async function submitVisitor() {
-    if (isSubmitting) return;
-    document.querySelectorAll('.cyber-input,.cam-container').forEach(el => el.classList.remove('input-error'));
-    document.querySelectorAll('.error-msg').forEach(el => el.style.display = 'none');
-
-    const fullName = $('vName').value.trim();
-    const mobileNumber = $('vPhone').value.trim();
-    const policeStation = $('vPoliceStation').value;
-    const contactPerson = $('vOfficer').value;
-    const purpose = $('vPurpose').value.trim();
-    const idProofLast4 = $('vIdLast4').value.trim();
-
-    const requiredFields = [
-      { id:'vName', value:fullName }, { id:'vPhone', value:mobileNumber },
-      { id:'vPoliceStation', value:policeStation }, { id:'vOfficer', value:contactPerson },
-      { id:'vPurpose', value:purpose }, { id:'vIdLast4', value:idProofLast4 }
-    ];
-    let valid = true;
-
-    requiredFields.forEach(field => {
-      if (!field.value) {
-        $(field.id).classList.add('input-error');
-        $(`${field.id}-error`).style.display = 'block';
-        valid = false;
-      }
+        updateDashboardLanguage();
     });
 
-    if (idProofLast4 && !/^\d{4}$/.test(idProofLast4)) {
-      $('vIdLast4').classList.add('input-error');
-      $('vIdLast4-error').style.display = 'block';
-      valid = false;
+    updateDashboardLanguage();
+
+    let faceBlob = null;
+    let lookupTimeout = null;
+    let faceStream = null;
+
+    let isRefreshing = false;
+
+    // --------------------------------------------------
+    // GENERAL HELPERS
+    // --------------------------------------------------
+
+    function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, char => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        })[char]);
     }
 
-    if (!faceBlob || !idBlob) {
-      if (!faceBlob) $('face-cont').classList.add('input-error');
-      if (!idBlob) $('id-cont').classList.add('input-error');
-      $('photo-error').style.display = 'block';
-      valid = false;
+    function formatOrdinal(n) {
+        const num = parseInt(n, 10) || 1;
+        const mod100 = num % 100;
+
+        if (mod100 >= 11 && mod100 <= 13) {
+            return num + 'th';
+        }
+
+        switch (num % 10) {
+            case 1: return num + 'st';
+            case 2: return num + 'nd';
+            case 3: return num + 'rd';
+            default: return num + 'th';
+        }
     }
-    if (!valid) return;
 
-    const formData = new FormData();
-    formData.append('fullName', fullName);
-    formData.append('mobileNumber', mobileNumber);
-    formData.append('policeStation', policeStation);
-    formData.append('contactPerson', contactPerson);
-    formData.append('purpose', purpose);
-    formData.append('idType', $('vIdType').value);
-    formData.append('idProofLast4', idProofLast4);
-    formData.append('photo', faceBlob, 'face.jpg');
-    formData.append('idProof', idBlob, 'id.jpg');
+    function formatDate(value) {
+        if (!value) return 'N/A';
 
-    const submitButton = $('submitBtn');
-    isSubmitting = true;
-    submitButton.disabled = true;
-    submitButton.textContent = 'Submitting...';
-    submitButton.classList.add('opacity-60', 'cursor-not-allowed');
+        const date = new Date(value);
 
-    try {
-      const res = await fetch('/api/visitors/entry', { method:'POST', body:formData });
-      const responseData = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(responseData.error || `Could not save entry (HTTP ${res.status})`);
+        if (Number.isNaN(date.getTime())) {
+            return value;
+        }
 
-      const visitOrdinal = formatOrdinal(responseData.currentVisitNumber || 1);
-      await Swal.fire('Success', `Entry saved (${visitOrdinal} Visit). Officer notification is handled by the server.`, 'success');
-      faceBlob = null;
-      idBlob = null;
-      stopAllCameras();
-      $('visitorForm').reset();
-      $('text1').textContent = 'FACE SCAN\\nClick to start camera';
-      $('text2').textContent = 'ID PROOF\\nClick to start camera';
-      $('text1').style.display = 'flex';
-      $('text2').style.display = 'flex';
-      $('visitHistoryBanner').classList.add('hidden');
-      await refreshVisitorTable();
-    } catch (error) {
-      console.error('Visitor submission failed:', error);
-      Swal.fire('Error', error.message || 'Could not save entry. Please try again.', 'error');
-    } finally {
-      isSubmitting = false;
-      submitButton.disabled = false;
-      submitButton.textContent = 'Notify Officer via WhatsApp';
-      submitButton.classList.remove('opacity-60', 'cursor-not-allowed');
+        return date.toLocaleDateString('en-IN');
     }
-  }
+
+    function formatDateTime(value) {
+        if (!value) return 'N/A';
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return 'N/A';
+        }
+
+        return date.toLocaleString('en-IN');
+    }
+
+    function formatTime(value) {
+        if (!value) return '--:--';
+
+        const date = new Date(value);
+
+        if (Number.isNaN(date.getTime())) {
+            return '--:--';
+        }
+
+        return date.toLocaleTimeString([], {
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    }
+
+    async function readError(response) {
+        try {
+            const data = await response.json();
+            return data.error || data.message || 'Request failed';
+        } catch (e) {
+            return 'Request failed. Please try again.';
+        }
+    }
+
+    // --------------------------------------------------
+    // PAGE INITIALIZATION
+    // --------------------------------------------------
+
+    window.addEventListener('load', async () => {
+        const role = sessionStorage.getItem('userRole');
+
+        if (role === 'ADMIN') {
+            document.getElementById('clearDashboardBtn')
+                .classList.remove('hidden');
+        } else {
+            document.getElementById('manageBtn').style.display = 'none';
+        }
+
+        await Promise.all([
+            loadOfficerDropdown(),
+            refreshVisitorTable()
+        ]);
+
+        setInterval(refreshVisitorTable, 10000);
+    });
+
+    // --------------------------------------------------
+    // LOGOUT
+    // --------------------------------------------------
+
+    async function handleLogout() {
+        stopFaceCamera();
+        sessionStorage.clear();
+
+        try {
+            await fetch('/auth/logout', { method: 'POST', keepalive: true });
+        } finally {
+            window.location.href = 'login.html';
+        }
+    }
+
+    // --------------------------------------------------
+    // ADMIN CLEAR DASHBOARD
+    // --------------------------------------------------
+
+    async function clearDashboard() {
+        if (sessionStorage.getItem('userRole') !== 'ADMIN') {
+            Swal.fire(
+                'Access Denied',
+                'Only administrators can clear visitor records.',
+                'error'
+            );
+            return;
+        }
+
+        const result = await Swal.fire({
+            title: 'Clear All Visitor Records?',
+            text: 'This will permanently delete all entries from the dashboard and database.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#dc2626',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Clear All'
+        });
+
+        if (!result.isConfirmed) return;
+
+        try {
+            const res = await fetch('/api/visitors/clear', {
+                method: 'DELETE',
+                headers: {
+                    'X-User-Role': sessionStorage.getItem('userRole') || ''
+                }
+            });
+
+            if (res.ok) {
+                await Swal.fire(
+                    'Cleared!',
+                    'Visitor records have been cleared.',
+                    'success'
+                );
+
+                await refreshVisitorTable();
+            } else {
+                Swal.fire(
+                    'Access Denied',
+                    await readError(res),
+                    'error'
+                );
+            }
+        } catch (e) {
+            console.error('Clear dashboard failed:', e);
+
+            Swal.fire(
+                'Error',
+                'Failed to clear dashboard.',
+                'error'
+            );
+        }
+    }
+
+    // --------------------------------------------------
+    // LOAD OFFICERS
+    // --------------------------------------------------
+
+    async function loadOfficerDropdown() {
+        const dropdown = document.getElementById('vOfficer');
+
+        try {
+            const res = await fetch('/api/officers/list');
+
+            if (!res.ok) {
+                throw new Error('Could not load officers');
+            }
+
+            const officers = await res.json();
+
+            dropdown.innerHTML = '<option value="" data-i18n="Select officer / department">Select officer / department</option>';
+            applyDashboardLanguage(dropdown);
+
+            if (!Array.isArray(officers) || officers.length === 0) {
+                dropdown.innerHTML = '<option value="" data-i18n="No officers available">No officers available</option>';
+                applyDashboardLanguage(dropdown);
+                return;
+            }
+
+            officers.forEach(officer => {
+                const option = document.createElement('option');
+
+                option.value = officer.name;
+                option.textContent = officer.department
+                    ? `${officer.name} (${officer.department})`
+                    : officer.name;
+
+                dropdown.appendChild(option);
+                if (officer.employeeId === 'DEMO-COMMISSIONER') {
+                    option.defaultSelected = true;
+                    option.selected = true;
+                }
+            });
+
+        } catch (e) {
+            console.error('Officer load failed:', e);
+
+            dropdown.innerHTML = '<option value="" data-i18n="Unable to load officers">Unable to load officers</option>';
+            applyDashboardLanguage(dropdown);
+        }
+    }
+
+    // --------------------------------------------------
+    // VISITOR PHONE HISTORY LOOKUP
+    // --------------------------------------------------
+
+    function handlePhoneLookup(rawPhone) {
+        clearTimeout(lookupTimeout);
+
+        const mobile = rawPhone.trim();
+        const banner = document.getElementById('visitHistoryBanner');
+        const historyBtn = document.getElementById('viewLookupHistoryBtn');
+
+        if (mobile.replace(/\D/g, '').length < 10) {
+            banner.classList.add('hidden');
+            historyBtn.classList.add('hidden');
+            return;
+        }
+
+        lookupTimeout = setTimeout(async () => {
+            try {
+                const url = `/api/visitors/history?mobileNumber=${encodeURIComponent(mobile)}`;
+
+                const res = await fetch(url);
+
+                if (!res.ok) return;
+
+                const data = await res.json();
+
+                banner.classList.remove('hidden');
+
+                const titleEl = document.getElementById('visitBannerTitle');
+                const subEl = document.getElementById('visitBannerSub');
+
+                if (data.previousVisitCount > 0) {
+                    const lastVisitText =
+                        data.lastVisitDate &&
+                        data.lastVisitDate !== 'First Visit'
+                            ? ` · Last Visit: ${data.lastVisitDate}`
+                            : '';
+
+                    titleEl.innerText =
+                        `Returning Visitor Found (${data.lastKnownName || 'Verified'})`;
+
+                    subEl.innerText =
+                        `Previous Visits: ${data.previousVisitCount} | Current: ${formatOrdinal(data.currentVisitNumber)} Visit${lastVisitText}`;
+
+                    historyBtn.classList.remove('hidden');
+
+                    const nameInput = document.getElementById('vName');
+                    const stationSelect = document.getElementById('vPoliceStation');
+
+                    if (!nameInput.value.trim() && data.lastKnownName) {
+                        nameInput.value = data.lastKnownName;
+                    }
+
+                    if (!stationSelect.value && data.lastPoliceStation) {
+                        const matchingOption = Array.from(stationSelect.options)
+                            .find(option => option.value === data.lastPoliceStation);
+
+                        if (matchingOption) {
+                            stationSelect.value = data.lastPoliceStation;
+                        }
+                    }
+
+                } else {
+                    titleEl.innerText = 'New Visitor';
+                    subEl.innerText = 'Previous Visits: 0 | Current: 1st Visit';
+
+                    historyBtn.classList.add('hidden');
+                }
+
+            } catch (e) {
+                console.error('History lookup failed:', e);
+            }
+        }, 350);
+    }
+
+    // --------------------------------------------------
+    // VISITOR HISTORY MODAL
+    // --------------------------------------------------
+
+    async function openHistoryModal(mobileNumber) {
+        if (!mobileNumber) return;
+
+        try {
+            const url = `/api/visitors/history?mobileNumber=${encodeURIComponent(mobileNumber)}`;
+
+            const res = await fetch(url);
+
+            if (!res.ok) {
+                throw new Error('History request failed');
+            }
+
+            const data = await res.json();
+
+            if (!data.visits || data.visits.length === 0) {
+                Swal.fire(
+                    'Visit History',
+                    'No previous visits recorded for this number.',
+                    'info'
+                );
+                return;
+            }
+
+            const rowsHtml = data.visits.map(visitor => {
+                const visitDate = visitor.visitDate ||
+                    formatDate(visitor.checkInTime);
+
+                const decision = visitor.officerDecision === 'MEET_PA'
+                    ? 'Meet PA'
+                    : (visitor.status || 'PENDING');
+
+                return `
+                    <tr class="border-b border-slate-100">
+                        <td class="p-2 font-bold">#${escapeHtml(visitor.currentVisitNumber || 1)}</td>
+                        <td class="p-2">${escapeHtml(visitDate)}</td>
+                        <td class="p-2">${escapeHtml(visitor.policeStation || 'N/A')}</td>
+                        <td class="p-2">${escapeHtml(visitor.contactPerson || 'N/A')}</td>
+                        <td class="p-2">${escapeHtml(visitor.purpose || '-')}</td>
+                        <td class="p-2 font-bold">${escapeHtml(decision)}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            Swal.fire({
+                title: `Visit History (${data.totalVisitCount || data.visits.length} Total)`,
+                width: '900px',
+                html: `
+                    <div class="text-left">
+                        <div class="mb-4 p-3 bg-blue-50 rounded-lg text-xs">
+                            <b>Visitor:</b> ${escapeHtml(data.lastKnownName || mobileNumber)}
+                            <br>
+                            <b>Mobile:</b> ${escapeHtml(mobileNumber)}
+                        </div>
+
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-[10px]">
+                                <thead class="bg-blue-800 text-white uppercase">
+                                    <tr>
+                                        <th class="p-2">Visit</th>
+                                        <th class="p-2">Date</th>
+                                        <th class="p-2">Police Station</th>
+                                        <th class="p-2">Officer</th>
+                                        <th class="p-2">Purpose</th>
+                                        <th class="p-2">Outcome</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${rowsHtml}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                `,
+                confirmButtonColor: '#0f2a6b',
+                confirmButtonText: 'Close'
+            });
+
+        } catch (e) {
+            console.error('History modal failed:', e);
+
+            Swal.fire(
+                'Error',
+                'Could not load visit history.',
+                'error'
+            );
+        }
+    }
+
+    // --------------------------------------------------
+    // CAMERA MANAGEMENT
+    // --------------------------------------------------
+
+    async function startCam() {
+        const video = document.getElementById('faceVideo');
+        const openButton = document.getElementById('openFaceCamera');
+        const snapButton = document.getElementById('snapFacePhoto');
+        openButton.disabled = true;
+        stopFaceCamera();
+
+        try {
+            if (!navigator.mediaDevices?.getUserMedia) {
+                throw new Error('Camera is not supported by this browser.');
+            }
+
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment' },
+                audio: false
+            });
+            if (document.getElementById('entryShell').classList.contains('hidden')) {
+                stream.getTracks().forEach(track => track.stop());
+                return;
+            }
+
+            faceStream = stream;
+            video.srcObject = stream;
+            video.style.display = 'block';
+            document.getElementById('face-placeholder').style.display = 'none';
+            await video.play();
+            snapButton.disabled = faceStream !== stream;
+        } catch (error) {
+            stopFaceCamera();
+            if (!document.getElementById('entryShell').classList.contains('hidden')) {
+                Swal.fire('Camera Error', error.message || 'Please allow camera permission.', 'error');
+            }
+        } finally {
+            openButton.disabled = false;
+        }
+    }
+
+    function stopFaceCamera() {
+        if (faceStream) {
+            faceStream.getTracks().forEach(track => track.stop());
+            faceStream = null;
+        }
+
+        const video = document.getElementById('faceVideo');
+        video.srcObject = null;
+        video.style.display = 'none';
+        document.getElementById('face-placeholder').style.display = 'block';
+        document.getElementById('snapFacePhoto').disabled = true;
+    }
+
+    function capture() {
+        const video = document.getElementById('faceVideo');
+        if (!faceStream || !video.videoWidth) return;
+
+        const snapButton = document.getElementById('snapFacePhoto');
+        snapButton.disabled = true;
+
+        const canvas = document.getElementById('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const capturedStream = faceStream;
+        canvas.toBlob(blob => {
+            if (faceStream !== capturedStream) return;
+            if (!blob) {
+                snapButton.disabled = false;
+                Swal.fire('Error', 'Could not capture image.', 'error');
+                return;
+            }
+
+            faceBlob = blob;
+            canvas.classList.remove('hidden');
+            document.getElementById('face-empty').classList.add('hidden');
+            document.getElementById('face-cont').classList.remove('input-error');
+            document.getElementById('photo-error').style.display = 'none';
+            stopFaceCamera();
+
+            const placeholder = document.getElementById('face-placeholder');
+            placeholder.dataset.i18n = 'FACE CAPTURED ✓';
+            placeholder.innerText = uiText(placeholder.dataset.i18n);
+        }, 'image/jpeg', 0.90);
+    }
+
+    // --------------------------------------------------
+    // VIEW VISITOR PHOTO
+    // --------------------------------------------------
+
+    function viewLargePhoto(url, name) {
+        Swal.fire({
+            title: escapeHtml(name),
+            imageUrl: url,
+            imageAlt: 'Captured Image',
+            showCloseButton: true,
+            showConfirmButton: false,
+            customClass: {
+                image: 'rounded-2xl border-4 border-[#0f2a6b]'
+            }
+        });
+    }
+
+    // --------------------------------------------------
+    // PRINT VISITOR PASS
+    // --------------------------------------------------
+
+    let isPreparingPass = false;
+
+    async function printPass(id) {
+        if (isPreparingPass) return;
+        isPreparingPass = true;
+
+        const photoImg = document.getElementById('printPhoto');
+        photoImg.hidden = true;
+        photoImg.removeAttribute('src');
+        try {
+            const res = await fetch(`/api/visitors/${id}`);
+
+            if (!res.ok) {
+                throw new Error('Visitor details not found');
+            }
+
+            const v = await res.json();
+
+            const last4 = (v.idProofLast4 || v.idNumber || '').slice(-4) || '—';
+            const prevVisits = v.previousVisitCount ?? 0;
+
+            document.getElementById('printName').innerText =
+                v.fullName || 'N/A';
+
+            document.getElementById('printPhone').innerText =
+                v.mobileNumber || 'N/A';
+
+            document.getElementById('printVisitCount').innerText =
+                prevVisits;
+
+            document.getElementById('printOfficer').innerText =
+                v.officerPassName || v.contactPerson || 'N/A';
+            const department = document.getElementById('printOfficerDepartment');
+            department.textContent = v.officerDepartment || '';
+            department.hidden = !v.officerDepartment;
+
+            document.getElementById('printPoliceStation').innerText =
+                v.policeStation || 'N/A';
+
+            document.getElementById('printLastVisit').innerText =
+                uiText(v.lastVisitDate || 'First Visit');
+
+            document.getElementById('printPurpose').innerText =
+                v.purpose || 'Official Visit';
+
+            document.getElementById('printIdDetails').innerText =
+                last4 === '—' ? (v.idType || '—') : `${v.idType || 'ID'} · XXXX-${last4}`;
+
+            document.getElementById('printTime').innerText =
+                formatDateTime(v.checkInTime);
+            document.getElementById('printLoggedBy').innerText =
+                v.loggedBy || uiText('Not recorded');
+            const statusLabels = {
+                APPROVED: ['✓', 'AUTHORIZED VISITOR', 'ಅನುಮೋದಿತ ಸಂದರ್ಶಕರು'],
+                PENDING: ['…', 'AWAITING APPROVAL', 'ಅನುಮೋದನೆ ಬಾಕಿಯಿದೆ'],
+                REJECTED: ['×', 'ENTRY NOT APPROVED', 'ಪ್ರವೇಶಕ್ಕೆ ಅನುಮೋದನೆ ಇಲ್ಲ'],
+                COMPLETED: ['✓', 'CHECKED OUT', 'ನಿರ್ಗಮನ ದಾಖಲಿಸಲಾಗಿದೆ']
+            };
+            const passStatus = v.checkOutTime || v.status === 'CHECKED_OUT' ? 'COMPLETED' : v.status;
+            const [icon, english, kannada] = statusLabels[passStatus] || statusLabels.PENDING;
+            document.getElementById('printAuthorization').dataset.status = passStatus || 'PENDING';
+            document.getElementById('printStatusIcon').textContent = icon;
+            document.getElementById('printStatusEnglish').textContent = english;
+            document.getElementById('printStatusKannada').textContent = kannada;
+
+            photoImg.src = `/api/visitors/photo/${id}`;
+            photoImg.hidden = !(await Promise.race([
+                photoImg.decode().then(() => true, () => false),
+                new Promise(resolve => setTimeout(() => resolve(false), 2500))
+            ]));
+
+            window.print();
+
+        } catch (e) {
+            console.error('Print failed:', e);
+
+            Swal.fire(
+                'Error',
+                'Failed to generate visitor pass.',
+                'error'
+            );
+        } finally {
+            isPreparingPass = false;
+        }
+    }
+
+    // --------------------------------------------------
+    // CHECKOUT VISITOR
+    // --------------------------------------------------
+
+    async function checkOutVisitor(id) {
+        const result = await Swal.fire({
+            title: 'Mark as Completed?',
+            text: 'This will record the check-out time for this visitor.',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#059669',
+            cancelButtonColor: '#64748b',
+            confirmButtonText: 'Yes, Check-out'
+        });
+
+        if (!result.isConfirmed) return;
+
+        try {
+            const res = await fetch(`/api/visitors/checkout/${id}`, {
+                method: 'PUT'
+            });
+
+            if (res.ok) {
+                await Swal.fire(
+                    'Success',
+                    'Visitor checked out successfully.',
+                    'success'
+                );
+
+                await refreshVisitorTable();
+
+            } else {
+                throw new Error(await readError(res));
+            }
+
+        } catch (e) {
+            console.error('Checkout failed:', e);
+
+            Swal.fire(
+                'Error',
+                e.message || 'Checkout update failed.',
+                'error'
+            );
+        }
+    }
+
+    // --------------------------------------------------
+    // VISITOR TABLE REFRESH
+    // --------------------------------------------------
+
+    async function refreshVisitorTable() {
+        if (isRefreshing) return;
+
+        isRefreshing = true;
+
+        try {
+            const res = await fetch('/api/visitors');
+
+            if (!res.ok) {
+                throw new Error('Could not load visitor records');
+            }
+
+            const data = await res.json();
+
+            updateDashboardStats(Array.isArray(data) ? data : []);
+
+            const tbody = document.getElementById('vTableBody');
+
+            if (!Array.isArray(data) || data.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="p-10 text-center text-slate-400 text-xs font-bold uppercase">
+                            <span data-i18n="No visitor records found">No visitor records found</span>
+                        </td>
+                    </tr>
+                `;
+
+                document.getElementById('visitorCountValue').innerText = '0';
+
+                applyDashboardLanguage(tbody);
+                return;
+            }
+
+            document.getElementById('visitorCountValue').innerText = data.length;
+
+            tbody.innerHTML = data.map(v => {
+                const visitorId = v.id || v.visitorId;
+
+                if (!visitorId) return '';
+
+                const isMeetPa =
+                    v.officerDecision === 'MEET_PA' &&
+                    v.status !== 'COMPLETED';
+
+                let statusColor =
+                    'bg-blue-50 text-blue-600 border-blue-200';
+
+                let statusLabel = v.status || 'PENDING';
+
+                if (isMeetPa) {
+                    statusColor =
+                        'bg-amber-50 text-amber-700 border-amber-300';
+
+                    statusLabel = 'MEET PA – OFFICER UNAVAILABLE';
+
+                } else if (v.status === 'APPROVED') {
+                    statusColor =
+                        'bg-emerald-50 text-emerald-600 border-emerald-200';
+
+                } else if (v.status === 'REJECTED') {
+                    statusColor =
+                        'bg-red-50 text-red-600 border-red-200';
+
+                } else if (v.status === 'COMPLETED') {
+                    statusColor =
+                        'bg-slate-100 text-slate-500 border-slate-300';
+                }
+
+                const photoUrl = `/api/visitors/photo/${visitorId}`;
+                const idProofUrl = `/api/visitors/id-proof/${visitorId}`;
+
+                const isActive = canCheckOut(v);
+
+                const visitNum = v.currentVisitNumber || 1;
+                const prevVisits = v.previousVisitCount ?? 0;
+                const last4 = v.idProofLast4 || v.idNumber || 'N/A';
+
+                const visitorName = escapeHtml(v.fullName || 'Unknown');
+                const phone = escapeHtml(v.mobileNumber || 'N/A');
+
+                return `
+                    <tr class="hover:bg-blue-50/60 transition-colors">
+
+                        <!-- VISITOR DETAILS -->
+                        <td class="p-5">
+                            <div class="font-extrabold text-slate-800 text-xs uppercase">
+                                ${visitorName}
+                            </div>
+
+                            <div class="text-[10px] text-slate-500 font-semibold mt-1">
+                                ${phone}
+                            </div>
+
+                            <div class="text-[9px] text-slate-400 font-bold mt-1 uppercase">
+                                ${escapeHtml(v.policeStation || 'N/A')}
+                            </div>
+                        </td>
+
+                        <!-- PHOTO -->
+                        <td class="p-5">
+                            <img
+                                src="${photoUrl}"
+                                alt="Visitor Photo"
+                                loading="lazy"
+                                onclick="viewLargePhoto('${photoUrl}', '${visitorName.replace(/'/g, '&#039;')}')"
+                                onerror="this.style.display='none'"
+                                class="visitor-photo w-12 h-12 rounded-xl object-cover">
+                        </td>
+
+                        <!-- VISIT / ID INFO -->
+                        <td class="p-5">
+                            <div class="text-[10px] font-extrabold text-[#1d4ed8]">
+                                ${formatOrdinal(visitNum)} VISIT
+                            </div>
+
+                            <div class="text-[9px] text-slate-400 font-semibold mt-1">
+                                Previous: ${prevVisits}
+                            </div>
+
+                            <div class="text-[10px] text-slate-600 font-bold mt-1">
+                                ${escapeHtml(v.idType || 'ID')}: XXXX-${escapeHtml(last4)}
+                            </div>
+
+                            ${(v.idProofAvailable ?? Boolean(v.idProofContentType)) ? `<a
+                                href="${idProofUrl}"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-[9px] text-blue-600 font-bold underline mt-1 inline-block">
+                                <span data-i18n="View ID Proof">View ID Proof</span>
+                            </a>` : ''}
+                        </td>
+
+                        <!-- TIME IN -->
+                        <td class="p-5 text-center">
+                            <div class="text-xs font-extrabold text-slate-700">
+                                ${formatTime(v.checkInTime)}
+                            </div>
+
+                            <div class="text-[9px] text-slate-400 mt-1">
+                                ${formatDate(v.checkInTime || v.visitDate)}
+                            </div>
+                        </td>
+
+                        <td class="p-5 text-center">
+                            <div class="text-xs font-extrabold text-slate-700">
+                                ${v.checkOutTime ? formatTime(v.checkOutTime) : '—'}
+                            </div>
+
+                            ${v.checkOutTime ? `
+                                <div class="text-[9px] text-slate-400 mt-1">
+                                    ${formatDate(v.checkOutTime)}
+                                </div>
+                            ` : ''}
+                        </td>
+
+                        <!-- STATUS -->
+                        <td class="p-5 text-center">
+                            <span class="status-badge ${statusColor}">
+                                <span data-i18n="${escapeHtml(statusLabel)}">${escapeHtml(statusLabel)}</span>
+                            </span>
+
+                            ${isMeetPa ? `
+                                <div class="text-[9px] text-amber-700 font-semibold mt-2">
+                                    <span data-i18n="Officer unavailable. Please meet the PA.">Officer unavailable. Please meet the PA.</span>
+                                </div>
+                            ` : ''}
+                        </td>
+
+                        <!-- ACTIONS -->
+                        <td class="p-5 text-center">
+                            <div class="flex flex-col gap-2 items-center">
+
+                                <button
+                                    type="button"
+                                    onclick="printPass(${Number(visitorId)})"
+                                    class="w-full bg-blue-50 text-blue-800 border border-blue-200 px-3 py-2 rounded-lg text-[9px] font-extrabold uppercase hover:bg-blue-800 hover:text-white transition-all">
+                                    <span data-i18n="Print Pass">Print Pass</span>
+                                </button>
+
+                                ${isActive ? `
+                                    <button
+                                        type="button"
+                                        onclick="checkOutVisitor(${Number(visitorId)})"
+                                        class="w-full bg-slate-100 text-slate-600 border border-slate-200 px-3 py-2 rounded-lg text-[9px] font-extrabold uppercase hover:bg-slate-700 hover:text-white transition-all">
+                                        <span data-i18n="Check Out">Check Out</span>
+                                    </button>
+                                ` : `
+                                    <span class="text-[9px] text-slate-400 font-bold uppercase">
+                                        <span data-i18n="Closed">Closed</span>
+                                    </span>
+                                `}
+
+                            </div>
+                        </td>
+
+                    </tr>
+                `;
+            }).join('');
+
+        } catch (e) {
+            console.error('Refresh failed:', e);
+
+            document.getElementById('vTableBody').innerHTML = `
+                <tr>
+                    <td colspan="7" class="p-10 text-center text-red-500 text-xs font-bold uppercase">
+                        <span data-i18n="Unable to load visitor records. Please refresh.">Unable to load visitor records. Please refresh.</span>
+                    </td>
+                </tr>
+            `;
+
+        } finally {
+            applyDashboardLanguage(document.getElementById('vTableBody'));
+            isRefreshing = false;
+        }
+    }
+
+    // --------------------------------------------------
+    // FORM VALIDATION
+    // --------------------------------------------------
+
+    function clearValidationErrors() {
+        document.querySelectorAll('.cyber-input, .cam-container')
+            .forEach(element => element.classList.remove('input-error'));
+
+        document.querySelectorAll('.error-msg')
+            .forEach(element => element.style.display = 'none');
+    }
+
+    function showFieldError(fieldId, message) {
+        const field = document.getElementById(fieldId);
+        const error = document.getElementById(`${fieldId}-error`);
+
+        if (field) {
+            field.classList.add('input-error');
+        }
+
+        if (error) {
+            if (message) error.innerText = message;
+            error.style.display = 'block';
+        }
+    }
+
+    // --------------------------------------------------
+    // SUBMIT VISITOR
+    // --------------------------------------------------
+
+    async function submitVisitor() {
+        clearValidationErrors();
+
+        const fullName =
+            document.getElementById('vName').value.trim();
+
+        const mobileNumber =
+            document.getElementById('vPhone').value.trim();
+
+        const policeStation =
+            document.getElementById('vPoliceStation').value;
+
+        const contactPerson =
+            document.getElementById('vOfficer').value;
+
+        const purpose =
+            document.getElementById('vPurpose').value;
+
+        const idType =
+            document.getElementById('vIdType').value;
+
+        const idProofLast4 =
+            document.getElementById('vIdLast4').value.trim();
+
+        const fields = [
+            { id: 'vPhone', value: mobileNumber },
+            { id: 'vName', value: fullName },
+            { id: 'vPoliceStation', value: policeStation },
+            { id: 'vOfficer', value: contactPerson },
+            { id: 'vPurpose', value: purpose },
+            { id: 'vIdType', value: idType },
+            { id: 'vIdLast4', value: idProofLast4 }
+        ];
+
+        let isValid = true;
+
+        fields.forEach(field => {
+            if (!field.value) {
+                showFieldError(field.id);
+                isValid = false;
+            }
+        });
+
+        const phoneDigits = mobileNumber.replace(/\D/g, '');
+
+        if (phoneDigits.length !== 10 &&
+            !(phoneDigits.length === 12 && phoneDigits.startsWith('91'))) {
+            showFieldError(
+                'vPhone',
+                'Enter a valid 10-digit Indian mobile number'
+            );
+            isValid = false;
+        }
+
+        if (idProofLast4 && !/^\d{4}$/.test(idProofLast4)) {
+            showFieldError(
+                'vIdLast4',
+                'Enter exactly 4 numeric digits'
+            );
+            isValid = false;
+        }
+
+        if (!faceBlob) {
+            document.getElementById('face-cont')
+                .classList.add('input-error');
+
+            document.getElementById('photo-error').style.display = 'block';
+            isValid = false;
+        }
+
+        if (!isValid) {
+            Swal.fire(
+                'Missing Information',
+                'Please complete all required fields and take a visitor photo.',
+                'warning'
+            );
+            return;
+        }
+
+        const formData = new FormData();
+
+        formData.append('fullName', fullName);
+        formData.append('mobileNumber', mobileNumber);
+        formData.append('policeStation', policeStation);
+        formData.append('contactPerson', contactPerson);
+        formData.append('purpose', purpose);
+        formData.append('idType', idType);
+        formData.append('idProofLast4', idProofLast4);
+
+        formData.append('photo', faceBlob, 'face.jpg');
+
+        const submitBtn = document.getElementById('submitBtn');
+
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span data-i18n="Registering Visitor..."></span>';
+        applyDashboardLanguage(submitBtn);
+        submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+        try {
+            const res = await fetch('/api/visitors/entry', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (res.ok) {
+                const saved = await res.json();
+
+                const visitOrdinal =
+                    formatOrdinal(saved.currentVisitNumber || 1);
+
+                stopFaceCamera();
+
+                await Swal.fire(
+                    'Success',
+                    `Entry saved (${visitOrdinal} Visit).`,
+                    'success'
+                );
+
+                document.getElementById('visitorForm').reset();
+
+                faceBlob = null;
+                const preview = document.getElementById('canvas');
+                preview.classList.add('hidden');
+                preview.width = 0;
+                document.getElementById('face-empty').classList.remove('hidden');
+
+                const facePlaceholder = document.getElementById('face-placeholder');
+                facePlaceholder.dataset.i18n = 'Face Camera Preview';
+                facePlaceholder.innerText = uiText(facePlaceholder.dataset.i18n);
+
+                document.getElementById('visitHistoryBanner')
+                    .classList.add('hidden');
+
+                await refreshVisitorTable();
+
+            } else {
+                const errorMessage = await readError(res);
+
+                Swal.fire(
+                    'Error',
+                    errorMessage || 'Could not save visitor entry.',
+                    'error'
+                );
+            }
+
+        } catch (e) {
+            console.error('Visitor submission failed:', e);
+
+            Swal.fire(
+                'Error',
+                'Could not connect to the server. Please try again.',
+                'error'
+            );
+
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = SUBMIT_BTN_HTML;
+            applyDashboardLanguage(submitBtn);
+            submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        }
+    }
+
+    // --------------------------------------------------
+    // CLEAN UP CAMERA WHEN LEAVING PAGE
+    // --------------------------------------------------
+
+    window.addEventListener('beforeunload', () => {
+        stopFaceCamera();
+    });
+
+
+    // ==================================================
+    // MOCKUP THEME: VIEWS, CLOCK, WIDGETS, ID UPLOAD
+    // ==================================================
+
+    const SUBMIT_BTN_HTML = document.getElementById('submitBtn').innerHTML;
+
+    // ---------- view switching ----------
+    function showView(name) {
+        const isEntry = name === 'entry';
+
+        document.getElementById('entryShell').classList.toggle('hidden', !isEntry);
+        document.getElementById('viewDashboard').classList.toggle('hidden', name !== 'dashboard');
+        document.getElementById('viewHistory').classList.toggle('hidden', name !== 'history');
+
+        document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+        const navId = { dashboard: 'navDashboard', entry: 'navEntry', history: 'navHistory' }[name];
+        if (navId) document.getElementById(navId).classList.add('active');
+
+        if (!isEntry) stopFaceCamera();
+        window.scrollTo({ top: 0 });
+    }
+
+    function showReports() {
+        Swal.fire({
+            title: uiText('Reports'),
+            text: uiText('The Reports module has not been connected yet.'),
+            icon: 'info',
+            confirmButtonColor: '#0f2a6b'
+        });
+    }
+
+    // ---------- header clock / user menu ----------
+    function updateClock() {
+        const now = new Date();
+        const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        const d = String(now.getDate()).padStart(2, '0') + '-' + months[now.getMonth()] + '-' + now.getFullYear();
+        const t = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+        document.getElementById('hdrDate').innerText = d;
+        document.getElementById('hdrTime').innerText = t;
+        document.getElementById('vVisitDate').value = d + ', ' + t;
+    }
+
+    function toggleUserMenu(e) {
+        e.stopPropagation();
+        document.getElementById('userMenu').classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', () => {
+        const menu = document.getElementById('userMenu');
+        if (menu) menu.classList.add('hidden');
+    });
+
+    window.addEventListener('load', () => {
+        const role = sessionStorage.getItem('userRole');
+        const label = document.getElementById('userRoleLabel');
+        const userName = sessionStorage.getItem('userName')?.trim();
+        if (userName) {
+            delete label.dataset.i18n;
+            label.textContent = userName;
+            label.title = userName;
+        } else {
+            label.dataset.i18n = role ? role.charAt(0) + role.slice(1).toLowerCase() : 'Officer';
+            label.textContent = uiText(label.dataset.i18n);
+        }
+        updateClock();
+        setInterval(updateClock, 30000);
+    });
+
+    // ---------- dashboard widgets ----------
+    function isSameDay(value) {
+        if (!value) return false;
+        const d = new Date(value);
+        if (Number.isNaN(d.getTime())) return false;
+        const n = new Date();
+        return d.getFullYear() === n.getFullYear() &&
+               d.getMonth() === n.getMonth() &&
+               d.getDate() === n.getDate();
+    }
+
+    function updateDashboardStats(data) {
+        const today = data.filter(v => isSameDay(v.checkInTime || v.visitDate));
+
+        const openVisits = data.filter(canCheckOut);
+        const inside = openVisits.length;
+        const exits = data.filter(v => v.checkOutTime && isSameDay(v.checkOutTime)).length;
+        const pending = openVisits.filter(v => (v.status || 'PENDING') === 'PENDING').length;
+
+        document.getElementById('statToday').innerText = today.length;
+        document.getElementById('statInside').innerText = inside;
+        document.getElementById('statExits').innerText = exits;
+        document.getElementById('statPending').innerText = pending;
+
+        renderTrend(today);
+        renderPurposeChart(today);
+        renderRecentVisitors(data);
+    }
+
+    function niceStep(max) {
+        const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+        for (const s of steps) if (max / s <= 4) return s;
+        return Math.ceil(max / 4);
+    }
+
+    function renderTrend(todayVisitors) {
+        const firstHour = 9, lastHour = 17;
+        const counts = new Array(lastHour - firstHour + 1).fill(0);
+
+        todayVisitors.forEach(v => {
+            const d = new Date(v.checkInTime);
+            if (Number.isNaN(d.getTime())) return;
+            const h = Math.min(Math.max(d.getHours(), firstHour), lastHour);
+            counts[h - firstHour]++;
+        });
+
+        const step = niceStep(Math.max(...counts, 1));
+        const yMax = step * 4;
+
+        const X0 = 50, X1 = 408, Y0 = 12, Y1 = 158;
+        const xAt = i => X0 + (X1 - X0) * i / (counts.length - 1);
+        const yAt = val => Y1 - (Y1 - Y0) * val / yMax;
+
+        let grid = '';
+        for (let i = 0; i <= 4; i++) {
+            const val = step * i;
+            const y = yAt(val);
+            grid += `<line x1="${X0}" y1="${y}" x2="${X1}" y2="${y}" stroke="#dfe7f5" stroke-width="1"/>` +
+                    `<text x="${X0 - 10}" y="${y + 3.5}" text-anchor="end" font-size="10" fill="#334155">${val}</text>`;
+        }
+        grid += `<line x1="${X0}" y1="${Y0}" x2="${X0}" y2="${Y1}" stroke="#dfe7f5" stroke-width="1"/>`;
+
+        const labels = [[0, '9 AM'], [2, '11 AM'], [4, '1 PM'], [6, '3 PM'], [8, '5 PM']]
+            .map(([i, t]) => `<text x="${xAt(i)}" y="178" text-anchor="middle" font-size="10" fill="#334155">${t}</text>`)
+            .join('');
+
+        const line = counts.map((c, i) => `${xAt(i)},${yAt(c)}`).join(' ');
+        const area = `${xAt(0)},${Y1} ${line} ${xAt(counts.length - 1)},${Y1}`;
+        const dots = counts.map((c, i) =>
+            `<circle cx="${xAt(i)}" cy="${yAt(c)}" r="3.6" fill="#2563eb"><title>${c} visitor(s)</title></circle>`
+        ).join('');
+
+        document.getElementById('trendChart').innerHTML = `
+            <defs>
+                <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#60a5fa" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.04"/>
+                </linearGradient>
+            </defs>
+            ${grid}
+            <polygon points="${area}" fill="url(#trendFill)"/>
+            <polyline points="${line}" fill="none" stroke="#2563eb" stroke-width="2.2" stroke-linejoin="round"/>
+            ${dots}
+            ${labels}`;
+    }
+
+    // purpose -> chart group (edit this map to change how purposes are grouped)
+    const PURPOSE_GROUPS = {
+        'Official Meeting': 'Official Work',
+        'Document Verification': 'Official Work',
+        'Investigation Related': 'Official Work',
+        'Legal Consultation': 'Official Work',
+        'Personal Meeting': 'Meeting'
+    };
+
+    function renderPurposeChart(todayVisitors) {
+        const groups = [
+            { name: 'Official Work', color: '#1f6feb', n: 0 },
+            { name: 'Meeting',       color: '#f58a2b', n: 0 },
+            { name: 'Other',         color: '#3cb554', n: 0 }
+        ];
+
+        todayVisitors.forEach(v => {
+            const g = PURPOSE_GROUPS[v.purpose] || 'Other';
+            groups.find(x => x.name === g).n++;
+        });
+
+        const total = todayVisitors.length;
+        const pie = document.getElementById('purposePie');
+
+        if (total === 0) {
+            pie.style.background = '#dbe4f3';
+        } else {
+            let acc = 0;
+            const stops = groups.map(g => {
+                const from = acc / total * 100;
+                acc += g.n;
+                return `${g.color} ${from}% ${acc / total * 100}%`;
+            });
+            pie.style.background = `conic-gradient(${stops.join(', ')})`;
+        }
+
+        document.getElementById('purposeLegend').innerHTML = groups.map(g => `
+            <div class="flex items-center gap-3 text-[13px]">
+                <span class="inline-block w-3 h-3 rounded-full" style="background:${g.color}"></span>
+                <span class="text-slate-700 w-24">${g.name}</span>
+                <span class="text-slate-700 font-medium ml-auto">${total ? Math.round(g.n / total * 100) : 0}%</span>
+            </div>`).join('');
+    }
+
+    function canCheckOut(visitor) {
+        return !visitor.checkOutTime && !['COMPLETED', 'CHECKED_OUT', 'REJECTED'].includes(visitor.status);
+    }
+
+    function renderRecentVisitors(data) {
+        const body = document.getElementById('recentBody');
+
+        const rows = data
+            .filter(v => v.checkInTime)
+            .sort((a, b) => new Date(b.checkInTime) - new Date(a.checkInTime))
+            .slice(0, 5);
+
+        if (rows.length === 0) {
+            body.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400 text-xs font-semibold" data-i18n="No visitors yet">No visitors yet</td></tr>';
+            applyDashboardLanguage(body);
+            return;
+        }
+
+        body.innerHTML = rows.map((v, i) => {
+            let pill = '<span class="pill pill-in" data-i18n="Inside">Inside</span>';
+            if (v.checkOutTime || ['COMPLETED', 'CHECKED_OUT'].includes(v.status)) pill = '<span class="pill pill-out" data-i18n="Exit">Exit</span>';
+            else if (v.status === 'REJECTED') pill = '<span class="pill pill-rej" data-i18n="Rejected">Rejected</span>';
+
+            return `
+                <tr>
+                    <td class="py-2.5 px-3">${i + 1}</td>
+                    <td class="py-2.5 px-3 font-medium">${escapeHtml(v.fullName || 'Unknown')}</td>
+                    <td class="py-2.5 px-3">${escapeHtml(v.purpose || '-')}</td>
+                    <td class="py-2.5 px-3 whitespace-nowrap">${new Date(v.checkInTime).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}</td>
+                    <td class="py-2.5 px-3 text-center whitespace-nowrap">${v.checkOutTime ? formatTime(v.checkOutTime) : '—'}</td>
+                    <td class="py-2.5 px-3 text-center">${pill}</td>
+                    <td class="py-2.5 px-3 text-center">
+                        ${(v.id || v.visitorId) && canCheckOut(v) ? `
+                            <button type="button" class="recent-checkout" onclick="checkOutVisitor(${Number(v.id || v.visitorId)})"
+                                    data-i18n="Check Out">Check Out</button>` : '—'}
+                    </td>
+                </tr>`;
+        }).join('');
+        applyDashboardLanguage(body);
+    }
 </script>
+
 </body>
 </html>

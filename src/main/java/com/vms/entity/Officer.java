@@ -12,12 +12,17 @@ import lombok.AllArgsConstructor;
 @Table(name = "officers")
 public class Officer {
 
+    public static final String DEMO_MOBILE_NUMBER = "+910000000000";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false)
     private String name;
+
+    @Column(name = "pass_name", length = 120)
+    private String passName;
 
     @Column(name = "employee_id", unique = true)
     private String employeeId;

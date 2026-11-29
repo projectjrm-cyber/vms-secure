@@ -16,14 +16,39 @@
   </div>
 </div>
 <script>
-        function login() {
-            if(document.getElementById('user').value === "admin" && document.getElementById('pass').value === "admin123") {
-                sessionStorage.setItem("userRole", "ADMIN");
-                window.location.href = "/officers.html";
-            } else {
-                Swal.fire('Error', 'Invalid Credentials', 'error');
+    async function login() {
+        const username = document.getElementById('user').value.trim();
+        const password = document.getElementById('pass').value;
+
+        try {
+            const response = await fetch('/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await response.json();
+
+            if (!response.ok || data.status !== 'success') {
+                Swal.fire('Access Denied', data.message || 'Invalid credentials', 'error');
+                return;
             }
+
+            if (data.role !== 'ADMIN') {
+                await fetch('/auth/logout', { method: 'POST' });
+                sessionStorage.clear();
+                Swal.fire('Access Denied', 'An admin account is required.', 'error');
+                return;
+            }
+
+            sessionStorage.setItem('isLoggedIn', 'true');
+            sessionStorage.setItem('userId', data.userId);
+            sessionStorage.setItem('userName', data.userName);
+            sessionStorage.setItem('userRole', data.role);
+            window.location.href = '/officers.html';
+        } catch {
+            Swal.fire('Error', 'Could not connect to the server.', 'error');
         }
-    </script>
+    }
+</script>
 </body>
 </html>
