@@ -22,6 +22,7 @@
     :root { --gold:#f4c20d; --navy:#0a1f4b; --blue:#1d4ed8; }
 
     html { scroll-behavior: smooth; }
+    :root { --dashboard-sidebar-width:235px; }
     body { background:#e9effc; font-family:'Inter','Noto Sans Kannada',sans-serif; color:#1e293b; }
     .tagline { font-family:'Playfair Display',Georgia,serif; font-style:italic; }
 
@@ -388,7 +389,7 @@
 
   <div class="flex flex-col lg:flex-row flex-1">
 
-    <nav class="sidebar lg:w-[235px] lg:shrink-0 flex flex-row lg:flex-col">
+    <nav class="sidebar lg:w-[var(--dashboard-sidebar-width)] lg:shrink-0 flex flex-row lg:flex-col">
       <button id="navDashboard" type="button" class="nav-item active" onclick="showView('dashboard')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 1.8 12.2h3V21h5.4v-5.6h3.6V21h5.4v-8.8h3z"/></svg><span data-i18n="Dashboard">Dashboard</span></button>
       <button id="navEntry" type="button" class="nav-item" onclick="showView('entry')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19 8v6M16 11h6"/></svg><span data-i18n="Visitor Entry">Visitor Entry</span></button>
       <button id="navHistory" type="button" class="nav-item" onclick="showView('history')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4.5h4.5M12 7.5V12l3 2"/></svg><span data-i18n="Visitor History">Visitor History</span></button>

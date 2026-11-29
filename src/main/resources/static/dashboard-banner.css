@@ -6,17 +6,21 @@
 }
 .dash-header .masthead-content {
   display:grid;
-  grid-template-columns:minmax(125px, 1.1fr) minmax(0, 2.8fr) minmax(175px, 1.2fr) minmax(215px, 1.52fr);
+  --masthead-gap:clamp(10px, 1.4vw, 24px);
+  --masthead-gutter:clamp(12px, 1.3vw, 24px);
+  grid-template-columns:calc(var(--dashboard-sidebar-width, 235px) - var(--masthead-gutter) - var(--masthead-gap)) minmax(0, 2.8fr) minmax(175px, 1.2fr) minmax(215px, 1.52fr);
   align-items:center;
-  gap:clamp(10px, 1.4vw, 24px);
+  gap:var(--masthead-gap);
   min-height:154px;
-  padding:12px clamp(12px, 1.3vw, 24px);
+  padding:12px var(--masthead-gutter);
 }
 .masthead-photo {
-  min-width:0;
-  aspect-ratio:1.85;
-  background:url("/images/dashboard-navbar.jpg") right center / auto 125% no-repeat;
-  mask-image:linear-gradient(to right, transparent, #000 9%, #000 91%, transparent);
+  justify-self:center;
+  width:min(100%, 195px);
+  aspect-ratio:1.64;
+  border-radius:10px;
+  /* Frame the facade before the curved divider in the source artwork. */
+  background:url("./images/login-building-reference.png") 21% 73% / 290% auto no-repeat;
 }
 .masthead-brand, .masthead-profile {
   display:flex;
