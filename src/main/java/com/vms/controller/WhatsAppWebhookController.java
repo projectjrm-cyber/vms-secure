@@ -1,17 +1,27 @@
 package com.vms.controller;
 
+import com.twilio.security.RequestValidator;
+import com.vms.config.TwilioConfig;
 import com.vms.entity.Officer;
 import com.vms.entity.Visitor;
 import com.vms.enums.VisitorStatus;
 import com.vms.repository.OfficerRepository;
 import com.vms.repository.VisitorRepository;
 import com.vms.service.WhatsAppService;
+import com.vms.service.OfficeVisitorAccess;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -27,11 +37,32 @@ public class WhatsAppWebhookController {
     @Autowired
     private WhatsAppService whatsAppService;
 
+    private final TwilioConfig twilioConfig;
+    private final OfficeVisitorAccess officeAccess;
+    private final String publicBaseUrl;
+
+    public WhatsAppWebhookController(TwilioConfig twilioConfig, OfficeVisitorAccess officeAccess,
+                                     @Value("${vms.links.public-base-url}") String publicBaseUrl) {
+        this.twilioConfig = twilioConfig;
+        this.officeAccess = officeAccess;
+        this.publicBaseUrl = publicBaseUrl.replaceFirst("/+$", "");
+    }
+
+    @Transactional
     @PostMapping(value = "/webhook", consumes = "application/x-www-form-urlencoded")
-    public void handleTwilioResponse(@RequestParam(value = "Body", required = false) String body,
+    public void handleTwilioResponse(HttpServletRequest request, @RequestParam(value = "Body", required = false) String body,
                                      @RequestParam("From") String fromMobile,
                                      @RequestParam(value = "OriginalRepliedMessageSid", required = false) String originalSid,
                                      @RequestParam(value = "ButtonPayload", required = false) String buttonPayload) {
+
+        String token = twilioConfig.getAuthToken();
+        String signature = request.getHeader("X-Twilio-Signature");
+        Map<String, String> parameters = new HashMap<>();
+        request.getParameterMap().forEach((key, values) -> parameters.put(key, values[0]));
+        if (token.isBlank() || signature == null || !new RequestValidator(token)
+                .validate(publicBaseUrl + "/api/whatsapp/webhook", parameters, signature)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
 
         String senderMobile = fromMobile.replace("whatsapp:", "").trim();
         String cleanBody = body != null ? body.trim() : "";
@@ -40,6 +71,23 @@ public class WhatsAppWebhookController {
             parsedAction = normalizeAction(buttonPayload.trim());
         }
         final String normalizedAction = parsedAction;
+        if (officeAccess.enabled()) {
+            if (normalizedAction != null) {
+                Long payloadId = extractVisitorIdFromPayload(buttonPayload);
+                officeAccess.notificationVisit(originalSid)
+                        .filter(visit -> payloadId == null || payloadId.equals(visit.getId()))
+                        .filter(officeAccess::lockNotificationVisit)
+                        .filter(visit -> officeAccess.currentNotificationOfficer(visit.getId())
+                                .flatMap(officerRepository::findById)
+                                .filter(officer -> (originalSid.equals(visit.getWhatsappMessageSid())
+                                        && senderMobile.equals(officer.getMobileNumber()))
+                                        || (originalSid.equals(visit.getPaWhatsappMessageSid()) && officer.isHasPA()
+                                        && senderMobile.equals(officer.getPaMobileNumber())))
+                                .isPresent())
+                        .ifPresent(visit -> processStatusUpdate(visit, normalizedAction, fromMobile));
+            }
+            return;
+        }
 
 
         try {
@@ -124,7 +172,9 @@ public class WhatsAppWebhookController {
         }
 
         String senderClean = fromMobile.replace("whatsapp:", "").trim();
-        Officer officer = officerRepository.findByName(visitor.getContactPerson());
+        Officer officer = officeAccess.enabled()
+                ? officeAccess.currentNotificationOfficer(visitor.getId()).flatMap(officerRepository::findById).orElse(null)
+                : officerRepository.findByName(visitor.getContactPerson());
         if (officer == null) return;
 
         boolean isOfficer = senderClean.equals(officer.getMobileNumber());
@@ -164,14 +214,12 @@ public class WhatsAppWebhookController {
             visitor.setStatus(VisitorStatus.PENDING);
             visitorRepository.save(visitor);
 
-            confirmMsg = "Confirmed! *" + visitor.getFullName() + "* has been directed to *Meet PA*.\n" +
-                    "\"Officer is currently unavailable. Please meet the PA.\"";
+            confirmMsg = "Confirmed! *" + visitor.getFullName() + "* has been directed to *Meet PA*.";
 
             syncMsg = "📢 *VMS Sync Update*\n" +
                     "Visitor: " + visitor.getFullName() + "\n" +
                     "Police Station: " + (visitor.getPoliceStation() != null ? visitor.getPoliceStation() : "N/A") + "\n" +
                     "Decision: *Meet PA – Officer Unavailable*\n" +
-                    "Message: Officer is currently unavailable. Please meet the PA.\n" +
                     "Handled by: " + (isOfficer ? "Officer" : "PA");
         } else {
             VisitorStatus newStatus = "APPROVED".equals(decision) ? VisitorStatus.APPROVED : VisitorStatus.REJECTED;
@@ -187,6 +235,9 @@ public class WhatsAppWebhookController {
                     "Handled by: " + (isOfficer ? "Officer" : "PA");
         }
 
+        if (officeAccess.enabled()) {
+            officeAccess.auditNotificationDecision(visitor.getId(), decision);
+        }
         whatsAppService.sendWhatsApp(fromMobile, confirmMsg);
 
         // --- SYNC NOTIFICATIONS ---

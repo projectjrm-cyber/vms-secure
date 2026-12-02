@@ -24,18 +24,20 @@ public class WhatsAppService {
 
     private final TwilioConfig twilioConfig;
     private final VisitorRepository visitorRepository;
+    private final OfficeVisitorAccess officeAccess;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Value("${twilio.template_sid}")
+    @Value("${vms.messaging.template-sid}")
     private String templateSid;
     private boolean messagingConfigured;
 
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
     @Autowired
-    public WhatsAppService(TwilioConfig twilioConfig, VisitorRepository visitorRepository) {
+    public WhatsAppService(TwilioConfig twilioConfig, VisitorRepository visitorRepository, OfficeVisitorAccess officeAccess) {
         this.twilioConfig = twilioConfig;
         this.visitorRepository = visitorRepository;
+        this.officeAccess = officeAccess;
     }
 
     @PostConstruct
@@ -69,12 +71,10 @@ public class WhatsAppService {
     public void notifyStatusChange(Visitor visitor, Officer officer, String decision) {
         String statusEmoji;
         String statusDisplay;
-        String extraNote = "";
 
         if ("MEET_PA".equalsIgnoreCase(decision)) {
             statusEmoji = "👤";
             statusDisplay = "Meet PA – Officer Unavailable";
-            extraNote = "\nNote: Officer is currently unavailable. Please meet the PA.";
         } else if ("APPROVED".equalsIgnoreCase(decision) || "ACCEPTED".equalsIgnoreCase(decision)) {
             statusEmoji = "✅";
             statusDisplay = "APPROVED";
@@ -87,8 +87,7 @@ public class WhatsAppService {
                 "Visitor: " + visitor.getFullName() + "\n" +
                 "Police Station: " + safeText(visitor.getPoliceStation()) + "\n" +
                 "Current Visit: " + formatOrdinal(visitor.getCurrentVisitNumber() != null ? visitor.getCurrentVisitNumber() : 1) + " Visit\n" +
-                "Decision: " + statusDisplay +
-                extraNote + "\n" +
+                "Decision: " + statusDisplay + "\n" +
                 "Actioned by: " + (visitor.getHandledBy() != null ? visitor.getHandledBy() : "Officer " + officer.getName());
 
         sendWhatsApp(officer.getMobileNumber(), messageText);
@@ -160,6 +159,9 @@ public class WhatsAppService {
     }
 
     private String getLastVisitDate(Visitor currentVisitor) {
+        if (officeAccess.enabled() && currentVisitor.getId() != null) {
+            return officeAccess.lastPriorVisit(currentVisitor.getId()).map(DATE_FORMATTER::format).orElse("First Visit");
+        }
         if (currentVisitor.getMobileNumber() == null) return "First Visit";
         List<Visitor> pastVisits = visitorRepository.findByMobileNumberOrderByCheckInTimeDesc(currentVisitor.getMobileNumber());
         for (Visitor v : pastVisits) {

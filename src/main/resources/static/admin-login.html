@@ -33,7 +33,7 @@
                 return;
             }
 
-            if (data.role !== 'ADMIN') {
+            if (!['ADMIN', 'SUPER_ADMIN'].includes(data.role)) {
                 await fetch('/auth/logout', { method: 'POST' });
                 sessionStorage.clear();
                 Swal.fire('Access Denied', 'An admin account is required.', 'error');

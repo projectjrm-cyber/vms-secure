@@ -3,6 +3,7 @@ package com.vms.config;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import java.nio.file.Path;
@@ -10,6 +11,18 @@ import java.nio.file.Paths;
 
 @Configuration
 public class MvcConfig implements WebMvcConfigurer {
+
+    private final SessionAccessInterceptor sessionAccess;
+
+    public MvcConfig(SessionAccessInterceptor sessionAccess) {
+        this.sessionAccess = sessionAccess;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(sessionAccess)
+                .addPathPatterns("/api/visitors/**", "/api/officers/**", "/api/admin/**", "/api/offices/**", "/api/reporting/**", "/visitor-data/**");
+    }
 
     // 1. Point this exactly to the 'photos' sub-folder
     @Value("${file.upload-dir:E:/VMS/visitor-data/photos/}")

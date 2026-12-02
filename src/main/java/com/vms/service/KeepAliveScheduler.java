@@ -17,7 +17,7 @@ public class KeepAliveScheduler {
     @Autowired
     private WhatsAppService whatsappService;
 
-    @Value("${vms.public-url}")
+    @Value("${vms.links.public-base-url}")
     private String publicUrl;
 
     /**

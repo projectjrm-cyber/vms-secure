@@ -7,6 +7,9 @@ import com.vms.enums.VisitorStatus;
 import com.vms.repository.OfficerRepository;
 import com.vms.repository.VisitorRepository;
 import com.vms.service.DailyVisitorCheckout;
+import com.vms.service.OfficeVisitorAccess;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.web.server.ResponseStatusException;
 import com.vms.service.WhatsAppService;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,9 +42,12 @@ public class VisitorController {
     private OfficerRepository officerRepository;
 
     @Autowired
+    private OfficeVisitorAccess officeAccess;
+
+    @Autowired
     private WhatsAppService whatsAppService;
 
-    @Value("${vms.public-url:http://localhost:8080}")
+    @Value("${vms.links.public-base-url:http://localhost:8080}")
     private String publicBaseUrl;
 
 
@@ -93,6 +99,7 @@ public class VisitorController {
 
     @PostMapping("/entry")
     public ResponseEntity<?> registerVisitor(
+            HttpServletRequest request,
 
             @RequestParam("fullName") String fullName,
             @RequestParam("mobileNumber") String mobileNumber,
@@ -204,7 +211,7 @@ public class VisitorController {
             // --------------------------------------
 
             long priorVisits =
-                    visitorRepository.countByMobileNumber(cleanMobile);
+                    officeAccess.enabled() ? 0 : visitorRepository.countByMobileNumber(cleanMobile);
 
             int previousVisitCount = (int) priorVisits;
 
@@ -261,14 +268,17 @@ public class VisitorController {
             // SAVE VISITOR
             // --------------------------------------
 
-            Visitor savedVisitor = visitorRepository.save(visitor);
+            Visitor savedVisitor = officeAccess.enabled()
+                    ? officeAccess.register(request, visitor) : visitorRepository.save(visitor);
 
             // --------------------------------------
             // NOTIFY OFFICER AND PA THROUGH WHATSAPP
             // --------------------------------------
 
             Officer officer =
-                    officerRepository.findByName(contactPerson.trim());
+                    officeAccess.enabled()
+                    ? officeAccess.currentNotificationOfficer(savedVisitor.getId()).flatMap(officerRepository::findById).orElse(null)
+                    : officerRepository.findByName(contactPerson.trim());
 
             if (officer != null) {
 
@@ -301,6 +311,8 @@ public class VisitorController {
 
             return ResponseEntity.ok(savedVisitor);
 
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getReason() == null ? "Access denied" : e.getReason()));
         } catch (IOException e) {
 
             return ResponseEntity.internalServerError()
@@ -327,9 +339,9 @@ public class VisitorController {
     // ==========================================
 
     @GetMapping
-    public List<Visitor> getAllVisitors() {
+    public List<Visitor> getAllVisitors(HttpServletRequest request) {
 
-        return visitorRepository.findAllByOrderByIdDesc();
+        return officeAccess.list(request);
     }
 
 
@@ -339,16 +351,14 @@ public class VisitorController {
 
     @GetMapping("/{id}")
     public ResponseEntity<?> getVisitorById(
-            @PathVariable Long id) {
+            @PathVariable Long id, HttpServletRequest request) {
 
-        return visitorRepository.findById(id)
+        return officeAccess.find(request, id)
                 .map(visitor -> {
 
                     List<Visitor> allForMobile =
-                            visitor.getMobileNumber() != null
-                                    ? visitorRepository
-                                    .findByMobileNumberOrderByCheckInTimeDesc(
-                                            visitor.getMobileNumber())
+                            visitor.getMobileNumber() != null && !officeAccess.enabled()
+                                    ? officeAccess.history(request, visitor.getMobileNumber())
                                     : List.of();
 
                     String lastVisitDate =
@@ -367,12 +377,18 @@ public class VisitorController {
                     payload.put("policeStation", visitor.getPoliceStation());
                     String contactPerson = visitor.getContactPerson();
                     payload.put("contactPerson", contactPerson);
-                    if (contactPerson != null) {
+                    if (contactPerson != null && !officeAccess.enabled()) {
                         Officer officer = officerRepository.findByName(contactPerson);
                         if (officer != null) {
                             payload.put("officerPassName", officer.getPassName());
                             payload.put("officerDepartment", officer.getDepartment());
                         }
+                    }
+                    if (officeAccess.enabled()) {
+                        officeAccess.passOfficer(id).ifPresent(officer -> {
+                            payload.put("officerPassName", officer.name());
+                            payload.put("officerDepartment", officer.designation());
+                        });
                     }
                     payload.put("purpose", visitor.getPurpose());
 
@@ -396,7 +412,9 @@ public class VisitorController {
                             visitor.getCurrentVisitNumber()
                     );
 
-                    payload.put("lastVisitDate", lastVisitDate);
+                    payload.put("lastVisitDate", officeAccess.enabled()
+                            ? officeAccess.lastPriorVisit(id).map(DATE_FORMATTER::format).orElse("First Visit")
+                            : lastVisitDate);
 
                     return ResponseEntity.ok(payload);
                 })
@@ -410,13 +428,16 @@ public class VisitorController {
 
     @GetMapping("/history")
     public ResponseEntity<Map<String, Object>> getVisitorHistory(
-            @RequestParam("mobileNumber") String mobileNumber) {
+            @RequestParam("mobileNumber") String mobileNumber, HttpServletRequest request) {
 
         String cleanMobile = normalizeMobile(mobileNumber);
 
-        List<Visitor> visits =
-                visitorRepository
-                        .findByMobileNumberOrderByCheckInTimeDesc(cleanMobile);
+        List<Visitor> visits;
+        try {
+            visits = officeAccess.history(request, cleanMobile);
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getReason()));
+        }
 
         int previousVisitCount = visits.size();
 
@@ -492,9 +513,13 @@ public class VisitorController {
 
     @PutMapping("/checkout/{id}")
     public ResponseEntity<?> checkOutVisitor(
-            @PathVariable Long id) {
+            @PathVariable Long id, HttpServletRequest request) {
 
-        return visitorRepository.findById(id)
+        if (officeAccess.enabled()) {
+            return officeAccess.checkout(request, id)
+                    .map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
+        }
+        return officeAccess.find(request, id)
                 .map(visitor -> {
 
                     if (visitor.getCheckOutTime() != null) {
@@ -519,9 +544,9 @@ public class VisitorController {
 
     @GetMapping("/photo/{id}")
     public ResponseEntity<byte[]> getVisitorPhoto(
-            @PathVariable Long id) {
+            @PathVariable Long id, HttpServletRequest request) {
 
-        return visitorRepository.findById(id)
+        return officeAccess.find(request, id)
                 .<ResponseEntity<byte[]>>map(visitor -> {
 
                     byte[] imageData = visitor.getPhotoData();
@@ -550,9 +575,9 @@ public class VisitorController {
 
     @GetMapping("/id-proof/{id}")
     public ResponseEntity<byte[]> getVisitorIdProof(
-            @PathVariable Long id) {
+            @PathVariable Long id, HttpServletRequest request) {
 
-        return visitorRepository.findById(id)
+        return officeAccess.find(request, id)
                 .<ResponseEntity<byte[]>>map(visitor -> {
 
                     byte[] proofData = visitor.getIdProofData();
@@ -580,29 +605,9 @@ public class VisitorController {
     // ==========================================
 
     @DeleteMapping("/clear")
-    public ResponseEntity<?> clearAllVisitors(
-            @RequestHeader(
-                    value = "X-User-Role",
-                    required = false
-            ) String role) {
-
-        if (!"ADMIN".equalsIgnoreCase(role)) {
-
-            return ResponseEntity.status(403)
-                    .body(Map.of(
-                            "error",
-                            "Only ADMIN can clear the dashboard"
-                    ));
-        }
-
-        visitorRepository.deleteAll();
-
-        return ResponseEntity.ok(
-                Map.of(
-                        "message",
-                        "All visitor records cleared"
-                )
-        );
+    public ResponseEntity<?> clearAllVisitors() {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Official visitor records cannot be cleared."));
     }
 
 

@@ -11,18 +11,22 @@ public class TwilioConfig {
 
     private static final Logger logger = LoggerFactory.getLogger(TwilioConfig.class);
 
-    @Value("${twilio.account_sid}")
+    @Value("${vms.messaging.account-sid}")
     private String accountSid;
 
-    @Value("${twilio.auth_token}")
+    @Value("${vms.messaging.auth-token}")
     private String authToken;
 
-    @Value("${twilio.whatsapp_number}")
+    @Value("${vms.messaging.whatsapp-number}")
     private String whatsappNumber;
 
     @PostConstruct
     public void validateConfig() {
-        if (accountSid == null || accountSid.isEmpty() || accountSid.contains("your_")) {
+        if (accountSid.isBlank() && authToken.isBlank() && whatsappNumber.isBlank()) {
+            logger.info("Twilio messaging is not configured.");
+            return;
+        }
+        if (accountSid.isBlank() || accountSid.contains("your_")) {
             logger.error("❌ Twilio Account SID is missing or invalid in application.properties!");
         } else {
             logger.info("✅ Twilio Configuration loaded successfully.");

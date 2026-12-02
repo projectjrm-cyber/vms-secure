@@ -22,6 +22,9 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long> {
      */
     Optional<Visitor> findByWhatsappMessageSid(String whatsappMessageSid);
 
+    @Query("SELECT v FROM Visitor v WHERE v.whatsappMessageSid = :sid OR v.paWhatsappMessageSid = :sid")
+    Optional<Visitor> findByNotificationSid(@Param("sid") String sid);
+
     /**
      * Displays latest entries on the dashboard.
      */
@@ -120,7 +123,21 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long> {
             String officerName
     );
 
+    @Query(value = "SELECT * FROM visitors WHERE office_id = :office AND officer_tenure_id = :tenure ORDER BY id DESC", nativeQuery = true)
+    List<Visitor> findCurrentOfficeVisits(@Param("office") Long office, @Param("tenure") Long tenure);
+
+    @Query(value = "SELECT * FROM visitors WHERE id = :id AND office_id = :office AND officer_tenure_id = :tenure", nativeQuery = true)
+    Optional<Visitor> findCurrentOfficeVisit(@Param("id") Long id, @Param("office") Long office, @Param("tenure") Long tenure);
+
+    @Query(value = """
+            SELECT * FROM visitors WHERE mobile_number = :mobile AND office_id = :office AND officer_tenure_id = :tenure
+            ORDER BY check_in_time DESC, id DESC
+            """, nativeQuery = true)
+    List<Visitor> findCurrentOfficeHistory(@Param("mobile") String mobile, @Param("office") Long office, @Param("tenure") Long tenure);
+
     List<Visitor> findAllByOrderByIdDesc();
+
+    boolean existsByContactPersonIgnoreCase(String contactPerson);
 
     @Modifying(flushAutomatically = true)
     @Query("UPDATE Visitor v SET v.contactPerson = :newName WHERE v.contactPerson = :oldName")
@@ -139,4 +156,25 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long> {
           AND status IN ('PENDING', 'APPROVED')
         """, nativeQuery = true)
     int closeOpenVisitsThrough(@Param("closingTime") LocalDateTime closingTime);
+
+    @Transactional
+    @Modifying
+    @Query(value = """
+        UPDATE visitors v
+        SET status = 'COMPLETED',
+            check_out_time = CAST(v.check_in_time AS date) + TIME '18:00'
+                + CASE WHEN CAST(v.check_in_time AS time) > TIME '18:00'
+                       THEN INTERVAL '1 day' ELSE INTERVAL '0 days' END
+        WHERE v.check_in_time <= :closingTime AND v.check_out_time IS NULL
+          AND v.status IN ('PENDING', 'APPROVED')
+          AND (EXISTS (
+               SELECT 1 FROM officer_tenures t JOIN offices o ON o.id = t.office_id AND o.active
+               WHERE t.id = v.officer_tenure_id AND t.ends_on IS NULL)
+            OR EXISTS (
+               SELECT 1 FROM visit_handovers h
+               JOIN officer_tenures t ON t.id = h.successor_tenure_id AND t.ends_on IS NULL
+               JOIN offices o ON o.id = t.office_id AND o.active
+               WHERE h.visit_id = v.id AND h.closed_at IS NULL AND t.office_id = v.office_id))
+        """, nativeQuery = true)
+    int closeCentralizedOpenVisitsThrough(@Param("closingTime") LocalDateTime closingTime);
 }

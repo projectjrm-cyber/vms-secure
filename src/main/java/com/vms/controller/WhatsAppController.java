@@ -3,6 +3,9 @@ package com.vms.controller;
 import com.vms.entity.Visitor;
 import com.vms.enums.VisitorStatus;
 import com.vms.repository.VisitorRepository;
+import com.vms.service.OfficeVisitorAccess;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,7 +37,13 @@ public class WhatsAppController {
         return updateStatus(id, VisitorStatus.REJECTED, "#dc2626", "❌ Rejected");
     }
 
+    @Autowired
+    private OfficeVisitorAccess officeAccess;
+
     private String updateStatus(Long id, VisitorStatus status, String color, String title) {
+        if (officeAccess.enabled()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Use the reply buttons in the WhatsApp conversation");
+        }
         // --- HEARTBEAT LOGIC START ---
         // If ID is 0, it's a System Sync message. Just show success to reset Sandbox timer.
         if (id == 0) {

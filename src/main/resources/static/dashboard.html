@@ -139,6 +139,7 @@
       gap:10px;
     }
     .nav-item:hover { background:#ffffff14; color:#fff; }
+    .nav-item[hidden] { display:none !important; }
     .nav-item.active { background:#25469b; border-inline-start-color:var(--dashboard-gold); }
     .nav-item:focus-visible, .masthead-account:focus-visible { outline:2px solid var(--dashboard-gold); outline-offset:2px; }
 
@@ -394,6 +395,8 @@
       <button id="navEntry" type="button" class="nav-item" onclick="showView('entry')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7ZM19 8v6M16 11h6"/></svg><span data-i18n="Visitor Entry">Visitor Entry</span></button>
       <button id="navHistory" type="button" class="nav-item" onclick="showView('history')" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7M3 4v4.5h4.5M12 7.5V12l3 2"/></svg><span data-i18n="Visitor History">Visitor History</span></button>
       <button id="navReports" type="button" class="nav-item" onclick="showReports()" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 20h2.8V10H4zm6.6 0h2.8V4h-2.8zm6.6 0H20v-7h-2.8z"/></svg><span data-i18n="Reports">Reports</span></button>
+      <button id="navCentralHistory" type="button" class="nav-item" onclick="showView('centralHistory')" hidden><span data-i18n="Centralized Visitor History">Centralized Visitor History</span></button>
+      <button id="navAuditLogs" type="button" class="nav-item" onclick="showView('auditLogs')" hidden><span data-i18n="Audit Logs">Audit Logs</span></button>
       <button id="manageBtn" type="button" class="nav-item" onclick="window.location.href='officers.html'" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i18n="Settings">Settings</span></button>
       <button id="navLogout" type="button" class="nav-item" onclick="handleLogout()" ><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span data-i18n="Logout">Logout</span></button>
     </nav>
@@ -406,6 +409,18 @@
         <h2 class="flex items-center gap-3 text-[28px] font-extrabold text-[#0b1f55] mb-4">
           <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.8 1.8 12.2h3V21h5.4v-5.6h3.6V21h5.4v-8.8h3z"/></svg><span data-i18n="Dashboard">Dashboard</span></h2>
 
+        <section id="centralFilters" class="panel p-5 mb-4" hidden>
+          <form id="centralFilterForm" class="flex flex-wrap items-end gap-3">
+            <label id="centralOfficeFilter" class="text-sm font-semibold">Office / Officer<select name="office" class="cyber-input fld"></select></label>
+            <label id="centralTenureFilter" class="text-sm font-semibold">Tenure<select name="tenure" class="cyber-input fld">
+              <option value="ALL">All Tenures</option><option value="CURRENT">Current Incumbent</option><option value="PREVIOUS">Previous Incumbents</option>
+            </select></label>
+            <label class="text-sm font-semibold">From<input type="date" name="from" class="cyber-input fld"></label>
+            <label class="text-sm font-semibold">To<input type="date" name="to" class="cyber-input fld"></label>
+            <button type="submit" class="recent-checkout">Apply Filters</button>
+          </form>
+          <p id="centralMetricSummary" class="mt-3 text-sm text-slate-600" aria-live="polite"></p>
+        </section>
         <div class="grid grid-cols-2 xl:grid-cols-4 gap-4 mb-5">
           <div class="stat-card stat-blue"><svg class="w-9 h-9" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="7.5" r="3.6"/><path d="M2 20c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z"/><circle cx="17.2" cy="8.4" r="2.8" opacity=".85"/><path d="M17 14c3 0 5 1.8 5 4.6V20h-4.2c0-2.3-.7-4.1-2.2-5.2.4-.5 1-.8 1.4-.8z" opacity=".85"/></svg><div class="lbl"><span data-i18n="Today&#x27;s Visitors">Today's Visitors</span></div><div id="statToday" class="num">0</div></div>
           <div class="stat-card stat-green"><svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none"/><path d="m7.6 12.4 3 3 5.8-6" stroke="#0f9b61" stroke-width="2.4"/></svg><div class="lbl"><span data-i18n="Currently Inside">Currently Inside</span></div><div id="statInside" class="num">0</div></div>
@@ -443,6 +458,19 @@
           </section>
 
         </div>
+        <section id="officeHandovers" class="panel overflow-hidden mt-4" hidden>
+          <div class="p-5 border-b border-[#e3eaf7]">
+            <h3 class="panel-title"><span data-i18n="Handed-over Visits">Handed-over Visits</span></h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[560px] text-left">
+              <thead class="bg-[#eef3fd] text-[11px] font-bold uppercase text-[#0b1f55]">
+                <tr><th class="p-4" data-i18n="Visitor Name">Visitor Name</th><th class="p-4" data-i18n="Purpose">Purpose</th><th class="p-4" data-i18n="Police Station">Police Station</th><th class="p-4" data-i18n="Status / Decision">Status / Decision</th><th class="p-4" data-i18n="Actions">Actions</th></tr>
+              </thead>
+              <tbody id="handoverRows"></tbody>
+            </table>
+          </div>
+        </section>
       </main>
 
       <!-- ===== VIEW: VISITOR HISTORY (full live feed) ===== -->
@@ -457,8 +485,6 @@
               <p class="text-[10px] text-slate-400 font-semibold mt-1 uppercase"><span data-i18n="Visitor entry monitoring system">Visitor entry monitoring system</span></p>
             </div>
             <div class="flex items-center space-x-3">
-              <button id="clearDashboardBtn" type="button" onclick="clearDashboard()"
-                      class="hidden bg-red-50 text-red-600 border border-red-200 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase hover:bg-red-600 hover:text-white transition-all"><span data-i18n="Clear Dashboard">Clear Dashboard</span></button>
               <button type="button" onclick="refreshVisitorTable()" class="text-[#1d4ed8] text-sm font-semibold hover:underline inline-flex items-center gap-1"><span data-i18n="Refresh Feed">Refresh Feed</span><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
               </button>
             </div>
@@ -519,6 +545,7 @@
                           onclick="openHistoryModal(document.getElementById('vPhone').value.trim())"
                           class="hidden bg-[#0f2a6b] text-white text-[10px] font-bold uppercase px-2.5 py-1.5 rounded-lg hover:bg-[#1d4ed8]"><span data-i18n="History">History</span></button>
                 </div>
+                <button id="lookupCentralHistory" type="button" class="recent-checkout mt-2" hidden>Centralized Visitor History</button>
               </div>
             </div>
             <div class="frow">
@@ -630,6 +657,73 @@
           </form>
         </section>
       </main>
+      <main id="viewCentralHistory" class="hidden min-w-0 flex-1 p-6">
+        <h2 class="text-2xl font-bold text-[#0b1f55] mb-4" data-i18n="Centralized Visitor History">Centralized Visitor History</h2>
+        <section class="panel p-5">
+          <form id="centralHistoryForm" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <label>Mobile Number<input name="mobile" type="tel" class="cyber-input fld"></label>
+            <label>Visitor Name<input name="name" class="cyber-input fld"></label>
+            <label>Officer<input name="officer" class="cyber-input fld"></label>
+            <label>Police Station<input name="station" class="cyber-input fld"></label>
+            <label id="historyOfficeFilter">Office / Officer<select name="office" class="cyber-input fld"></select></label>
+            <label>Tenure<select name="tenure" class="cyber-input fld"><option value="ALL">All Tenures</option><option value="CURRENT">Current Incumbent</option><option value="PREVIOUS">Previous Incumbents</option></select></label>
+            <label>From<input name="from" type="date" class="cyber-input fld"></label>
+            <label>To<input name="to" type="date" class="cyber-input fld"></label>
+            <label>Visit Status<select name="status" class="cyber-input fld"><option value="">All Statuses</option>
+              <option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="MEET_PA">Meet PA</option><option value="COMPLETED">Completed</option><option value="CHECKED_OUT">Checked Out</option></select></label>
+            <label>Sort<select name="ascending" class="cyber-input fld"><option value="false">Newest first</option><option value="true">Oldest first</option></select></label>
+            <div class="flex flex-wrap items-end gap-2">
+              <button type="submit" class="recent-checkout">Search</button>
+              <button id="historyExport" type="button" class="recent-checkout" hidden>Export CSV</button>
+            </div>
+          </form>
+          <p id="historySummary" class="mt-4 text-sm text-slate-600" aria-live="polite"></p>
+          <div class="overflow-x-auto mt-4">
+           <table class="w-full text-left min-w-[1250px]">
+            <thead class="bg-[#eef3fd] text-[11px] font-bold uppercase text-[#0b1f55]"><tr>
+             <th class="p-3">Visit date / time</th><th class="p-3">Visitor</th><th class="p-3">Office</th><th class="p-3">Officer / Designation</th><th class="p-3">Tenure</th><th class="p-3">Station / Purpose</th><th class="p-3">Decision</th><th class="p-3">Rejection reason / Remarks</th><th class="p-3">Outcome</th><th class="p-3">Checkout</th><th class="p-3">Actions</th>
+            </tr></thead>
+            <tbody id="centralHistoryRows" class="divide-y divide-slate-100"></tbody>
+           </table>
+          </div>
+          <div class="flex items-center gap-3 mt-4">
+            <button id="historyPrev" type="button" class="recent-checkout" disabled>Previous</button><span id="historyPageInfo"></span><button id="historyNext" type="button" class="recent-checkout" disabled>Next</button>
+          </div>
+        </section>
+      </main>
+      <main id="viewAuditLogs" class="hidden min-w-0 flex-1 p-6">
+        <h2 class="text-2xl font-bold text-[#0b1f55] mb-4" data-i18n="Audit Logs">Audit Logs</h2>
+        <section class="panel p-5 mb-4">
+          <h3 class="panel-title mb-3">Historical access grants</h3>
+          <form id="historyGrantForm" class="flex flex-wrap items-end gap-3">
+            <label>Staff account<select name="userId" class="cyber-input fld" required></select></label>
+            <label>Office<select name="officeId" class="cyber-input fld"></select></label>
+            <label>Permission<select name="permission" class="cyber-input fld">
+              <option value="CURRENT_HISTORY">Current incumbent history</option>
+              <option value="PREVIOUS_HISTORY">Previous incumbent history</option>
+              <option value="EXPORT_HISTORY">Export historical records</option>
+            </select></label>
+            <label>Department authorization reference<input name="authorizationReference" class="cyber-input fld" maxlength="255" required></label>
+            <label>Expires at (optional)<input name="expiresAt" type="datetime-local" class="cyber-input fld"></label>
+            <button type="submit" class="recent-checkout">Grant Access</button>
+          </form>
+          <p id="grantMessage" class="mt-3 text-sm text-slate-600" aria-live="polite"></p>
+          <ul id="grantHistory" class="mt-3 divide-y divide-slate-100"></ul>
+        </section>
+        <section class="panel p-5">
+          <div class="overflow-x-auto">
+           <table class="w-full text-left min-w-[770px]">
+            <thead class="bg-[#eef3fd] text-[11px] font-bold uppercase text-[#0b1f55]">
+              <tr><th class="p-3">Date / time</th><th class="p-3">Actor</th><th class="p-3">Action</th><th class="p-3">Office</th><th class="p-3">Affected record</th><th class="p-3">Authorization / Scope</th></tr>
+            </thead>
+            <tbody id="auditRows" class="divide-y divide-slate-100"></tbody>
+           </table>
+          </div>
+          <div class="flex items-center gap-3 mt-4">
+            <button id="auditPrev" type="button" class="recent-checkout" disabled>Previous</button><span id="auditPageInfo" aria-live="polite"></span><button id="auditNext" type="button" class="recent-checkout" disabled>Next</button>
+          </div>
+        </section>
+      </main>
 
       <img src="/images/skyline.png" alt="" class="skyline-img"  onerror="if(!this.dataset.r){this.dataset.r=1;this.src='images/skyline.png';}">
     </div>
@@ -712,6 +806,7 @@
         "Currently Inside": "ಪ್ರಸ್ತುತ ಒಳಗಿರುವವರು",
         "Today's Exits": "ಇಂದಿನ ನಿರ್ಗಮನಗಳು",
         "Pending Approvals": "ಬಾಕಿ ಇರುವ ಅನುಮೋದನೆಗಳು",
+        "Handed-over Visits": "ಹಸ್ತಾಂತರಿಸಿದ ಭೇಟಿಗಳು",
         "Recent Visitors": "ಇತ್ತೀಚಿನ ಸಂದರ್ಶಕರು",
         "View All": "ಎಲ್ಲವನ್ನೂ ವೀಕ್ಷಿಸಿ",
         "Committed to a Safer Bengaluru": "ಸುರಕ್ಷಿತ ಬೆಂಗಳೂರಿಗಾಗಿ ಬದ್ಧ",
@@ -733,6 +828,8 @@
         "Refresh Feed": "ಮಾಹಿತಿ ನವೀಕರಿಸಿ",
         "Please provide the required details to proceed": "ಮುಂದುವರಿಯಲು ಅಗತ್ಯವಿರುವ ವಿವರಗಳನ್ನು ನೀಡಿ",
         "Enter visitor name": "ಸಂದರ್ಶಕರ ಹೆಸರನ್ನು ನಮೂದಿಸಿ",
+        "Confirm visitor identity": "ಸಂದರ್ಶಕರ ಗುರುತನ್ನು ದೃಢೀಕರಿಸಿ",
+        "Enter the visitor name and ID details.": "ಸಂದರ್ಶಕರ ಹೆಸರು ಮತ್ತು ಐಡಿ ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ.",
         "First-Time Visitor": "ಮೊದಲ ಬಾರಿಯ ಸಂದರ್ಶಕರು",
         "Please select a police station": "ಪೊಲೀಸ್ ಠಾಣೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ",
         "Select Purpose": "ಉದ್ದೇಶವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
@@ -787,6 +884,9 @@
         "No visitors yet": "ಇನ್ನೂ ಸಂದರ್ಶಕರಿಲ್ಲ",
         "Inside": "ಒಳಗೆ",
         "Exit": "ನಿರ್ಗಮಿಸಿದ್ದಾರೆ",
+        "Approve": "ಅನುಮೋದಿಸಿ",
+        "Reject": "ತಿರಸ್ಕರಿಸಿ",
+        "Could not update visitor.": "ಸಂದರ್ಶಕರ ಮಾಹಿತಿಯನ್ನು ನವೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
         "Rejected": "ತಿರಸ್ಕರಿಸಲಾಗಿದೆ",
         "PENDING": "ಬಾಕಿ",
         "APPROVED": "ಅನುಮೋದಿಸಲಾಗಿದೆ",
@@ -843,6 +943,10 @@
     }
 
     function applyDashboardLanguage(root = document) {
+        root.querySelectorAll('option[data-station-name]').forEach(option => {
+            option.textContent = dashboardLanguage === 'kn' && option.dataset.stationNameKn
+                ? option.dataset.stationNameKn : option.dataset.stationName;
+        });
         root.querySelectorAll('[data-i18n]').forEach(element => {
             element.textContent = uiText(element.dataset.i18n);
         });
@@ -960,13 +1064,12 @@
     window.addEventListener('load', async () => {
         const role = sessionStorage.getItem('userRole');
 
-        if (role === 'ADMIN') {
-            document.getElementById('clearDashboardBtn')
-                .classList.remove('hidden');
-        } else {
+        if (!['ADMIN', 'SUPER_ADMIN'].includes(role)) {
             document.getElementById('manageBtn').style.display = 'none';
         }
 
+        await initializeCentralReporting();
+        await loadOfficeContext();
         await Promise.all([
             loadOfficerDropdown(),
             refreshVisitorTable()
@@ -991,68 +1094,55 @@
     }
 
     // --------------------------------------------------
-    // ADMIN CLEAR DASHBOARD
     // --------------------------------------------------
-
-    async function clearDashboard() {
-        if (sessionStorage.getItem('userRole') !== 'ADMIN') {
-            Swal.fire(
-                'Access Denied',
-                'Only administrators can clear visitor records.',
-                'error'
-            );
-            return;
-        }
-
-        const result = await Swal.fire({
-            title: 'Clear All Visitor Records?',
-            text: 'This will permanently delete all entries from the dashboard and database.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#dc2626',
-            cancelButtonColor: '#64748b',
-            confirmButtonText: 'Yes, Clear All'
-        });
-
-        if (!result.isConfirmed) return;
-
-        try {
-            const res = await fetch('/api/visitors/clear', {
-                method: 'DELETE',
-                headers: {
-                    'X-User-Role': sessionStorage.getItem('userRole') || ''
-                }
-            });
-
-            if (res.ok) {
-                await Swal.fire(
-                    'Cleared!',
-                    'Visitor records have been cleared.',
-                    'success'
-                );
-
-                await refreshVisitorTable();
-            } else {
-                Swal.fire(
-                    'Access Denied',
-                    await readError(res),
-                    'error'
-                );
-            }
-        } catch (e) {
-            console.error('Clear dashboard failed:', e);
-
-            Swal.fire(
-                'Error',
-                'Failed to clear dashboard.',
-                'error'
-            );
-        }
-    }
 
     // --------------------------------------------------
     // LOAD OFFICERS
     // --------------------------------------------------
+
+    async function loadOfficeContext() {
+        try {
+            const response = await fetch('/api/offices/current');
+            if (response.status === 404) return;
+            if (response.status === 401) {
+                window.location.href = '/login.html';
+                return;
+            }
+            if (!response.ok) {
+                if (response.status === 403) {
+                    document.querySelector('.masthead-profile').classList.add('invisible');
+                    document.getElementById('vPoliceStation').options.length = 1;
+                }
+                return;
+            }
+            const {scope, stations} = await response.json();
+            const profile = document.querySelector('.masthead-profile');
+            const name = profile.querySelector('.masthead-profile-name');
+            const [designation, office] = profile.querySelector('.masthead-profile-role').children;
+            [name, designation, office].forEach(element => delete element.dataset.i18n);
+            name.textContent = [scope.officerName, scope.serviceCategory].filter(Boolean).join(' ');
+            designation.textContent = scope.designation;
+            office.textContent = scope.officeName;
+
+            const portrait = profile.querySelector('.masthead-portrait');
+            portrait.setAttribute('aria-label', scope.officerName);
+            portrait.style.background = scope.portraitAvailable
+                ? 'url("/api/offices/current/portrait") center / cover no-repeat'
+                : 'none';
+
+            const stationDropdown = document.getElementById('vPoliceStation');
+            stationDropdown.options.length = 1;
+            stations.forEach(station => {
+                const option = new Option(station.name, station.name);
+                option.dataset.stationName = station.name;
+                if (station.nameKn) option.dataset.stationNameKn = station.nameKn;
+                stationDropdown.add(option);
+            });
+            applyDashboardLanguage(stationDropdown);
+        } catch (error) {
+            console.error('Office context could not be loaded', error);
+        }
+    }
 
     async function loadOfficerDropdown() {
         const dropdown = document.getElementById('vOfficer');
@@ -1121,9 +1211,18 @@
 
                 const res = await fetch(url);
 
+                if (document.getElementById('vPhone').value.trim() !== mobile) return;
+                if (res.status === 409) {
+                    banner.classList.remove('hidden');
+                    historyBtn.classList.add('hidden');
+                    document.getElementById('visitBannerTitle').textContent = uiText('Confirm visitor identity');
+                    document.getElementById('visitBannerSub').textContent = uiText('Enter the visitor name and ID details.');
+                    return;
+                }
                 if (!res.ok) return;
 
                 const data = await res.json();
+                if (document.getElementById("vPhone").value.trim() !== mobile) return;
 
                 banner.classList.remove('hidden');
 
@@ -1515,6 +1614,10 @@
         isRefreshing = true;
 
         try {
+            if (centralReporting.enabled) {
+                if (!document.getElementById('viewDashboard').classList.contains('hidden')) await refreshCentralDashboard();
+                if (centralReporting.options.superAdmin || document.getElementById('viewHistory').classList.contains('hidden')) return;
+            }
             const res = await fetch('/api/visitors');
 
             if (!res.ok) {
@@ -1523,7 +1626,7 @@
 
             const data = await res.json();
 
-            updateDashboardStats(Array.isArray(data) ? data : []);
+            if (!centralReporting.enabled) updateDashboardStats(Array.isArray(data) ? data : []);
 
             const tbody = document.getElementById('vTableBody');
 
@@ -1586,7 +1689,7 @@
                 const prevVisits = v.previousVisitCount ?? 0;
                 const last4 = v.idProofLast4 || v.idNumber || 'N/A';
 
-                const visitorName = escapeHtml(v.fullName || 'Unknown');
+                const visitorName = escapeHtml(v.fullName || v.officeName || 'Unknown');
                 const phone = escapeHtml(v.mobileNumber || 'N/A');
 
                 return `
@@ -1939,9 +2042,17 @@
         document.getElementById('entryShell').classList.toggle('hidden', !isEntry);
         document.getElementById('viewDashboard').classList.toggle('hidden', name !== 'dashboard');
         document.getElementById('viewHistory').classList.toggle('hidden', name !== 'history');
+        document.getElementById('viewCentralHistory').classList.toggle('hidden', name !== 'centralHistory' || !centralReporting.options?.mayReadHistory);
+        document.getElementById('viewAuditLogs').classList.toggle('hidden', name !== 'auditLogs' || !centralReporting.options?.superAdmin);
+        if (name === 'history' && centralReporting.enabled) refreshVisitorTable();
+        if (name === 'auditLogs' && centralReporting.options?.superAdmin) {
+            loadAuditPage(0);
+            loadGrantUsers();
+        }
+        if (name === 'dashboard' && centralReporting.enabled) refreshCentralDashboard().catch(console.error);
 
         document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-        const navId = { dashboard: 'navDashboard', entry: 'navEntry', history: 'navHistory' }[name];
+        const navId = { dashboard: 'navDashboard', entry: 'navEntry', history: 'navHistory', centralHistory: 'navCentralHistory', auditLogs: 'navAuditLogs' }[name];
         if (navId) document.getElementById(navId).classList.add('active');
 
         if (!isEntry) stopFaceCamera();
@@ -1949,6 +2060,16 @@
     }
 
     function showReports() {
+        if (centralReporting.enabled) {
+            showView('dashboard');
+            Swal.fire({
+                title: uiText('Reports'), text: 'Export a summary using the current dashboard filters.',
+                showCancelButton: true, confirmButtonText: 'Export CSV', confirmButtonColor: '#0f2a6b'
+            }).then(result => {
+                if (result.isConfirmed) window.location.href = '/api/reporting/report.csv?' + dashboardReportParams();
+            });
+            return;
+        }
         Swal.fire({
             title: uiText('Reports'),
             text: uiText('The Reports module has not been connected yet.'),
@@ -2030,7 +2151,7 @@
         return Math.ceil(max / 4);
     }
 
-    function renderTrend(todayVisitors) {
+    function renderTrend(todayVisitors, buckets) {
         const firstHour = 9, lastHour = 17;
         const counts = new Array(lastHour - firstHour + 1).fill(0);
 
@@ -2040,6 +2161,8 @@
             const h = Math.min(Math.max(d.getHours(), firstHour), lastHour);
             counts[h - firstHour]++;
         });
+
+        if (buckets) buckets.forEach(({hour, total}) => { counts[hour - firstHour] = total; });
 
         const step = niceStep(Math.max(...counts, 1));
         const yMax = step * 4;
@@ -2090,7 +2213,7 @@
         'Personal Meeting': 'Meeting'
     };
 
-    function renderPurposeChart(todayVisitors) {
+    function renderPurposeChart(todayVisitors, buckets) {
         const groups = [
             { name: 'Official Work', color: '#1f6feb', n: 0 },
             { name: 'Meeting',       color: '#f58a2b', n: 0 },
@@ -2102,7 +2225,11 @@
             groups.find(x => x.name === g).n++;
         });
 
-        const total = todayVisitors.length;
+        if (buckets) buckets.forEach(({name, total}) => {
+            const group = groups.find(item => item.name === name);
+            if (group) group.n = total;
+        });
+        const total = groups.reduce((sum, group) => sum + group.n, 0);
         const pie = document.getElementById('purposePie');
 
         if (total === 0) {
@@ -2167,5 +2294,7 @@
     }
 </script>
 
+<script src="/office-handovers.js"></script>
+<script src="/central-reporting.js"></script>
 </body>
 </html>

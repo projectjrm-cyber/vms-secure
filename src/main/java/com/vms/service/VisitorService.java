@@ -17,7 +17,7 @@ public class VisitorService {
     @Autowired
     private OfficerRepository officerRepository;
 
-    @Value("${vms.public-url}")
+    @Value("${vms.links.public-base-url}")
     private String publicUrl;
 
     /**

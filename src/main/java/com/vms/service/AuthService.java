@@ -7,6 +7,12 @@ import com.vms.repository.LoginAuditRepository;
 import com.vms.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Optional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -20,26 +26,39 @@ public class AuthService {
     @Autowired
     private LoginAuditRepository auditRepo;
 
-    /**
-     * Handles authentication and initiates the login audit record.
-     */
-    public String login(LoginRequest request) {
-        // Find user by username
-        User user = userRepo.findByUsername(request.getUsername())
-                .orElse(null);
+    private static final String PASSWORD_PREFIX = "{pbkdf2}";
+    private final Pbkdf2PasswordEncoder passwords = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
 
-        if (user == null || !user.getPassword().equals(request.getPassword())) {
-            return "Invalid Credentials";
-        }
+    public String encodePassword(String password) {
+        return PASSWORD_PREFIX + passwords.encode(password);
+    }
 
-        // 1. Create and Save Login Audit record
-        LoginAudit audit = new LoginAudit();
-        audit.setUserId(user.getId());
-        audit.setLoginTime(LocalDateTime.now());
-        auditRepo.save(audit);
+    @Transactional
+    public Optional<User> login(LoginRequest request) {
+        return userRepo.findByUsername(request.getUsername()).filter(user -> {
+            String stored = user.getPassword();
+            if (!Boolean.TRUE.equals(user.getActive()) || stored == null) {
+                return false;
+            }
 
-        // 2. Return role-based success message
-        return "Login Successful : " + user.getRole();
+            boolean encoded = stored.startsWith(PASSWORD_PREFIX);
+            boolean matches = encoded
+                    ? passwords.matches(request.getPassword(), stored.substring(PASSWORD_PREFIX.length()))
+                    : MessageDigest.isEqual(stored.getBytes(StandardCharsets.UTF_8),
+                            request.getPassword().getBytes(StandardCharsets.UTF_8));
+            if (!matches) {
+                return false;
+            }
+
+            if (!encoded) {
+                user.setPassword(encodePassword(request.getPassword()));
+            }
+            LoginAudit audit = new LoginAudit();
+            audit.setUserId(user.getId());
+            audit.setLoginTime(LocalDateTime.now());
+            auditRepo.save(audit);
+            return true;
+        });
     }
 
     /**

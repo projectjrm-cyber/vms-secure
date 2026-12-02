@@ -1,6 +1,8 @@
 package com.vms.controller;
 
 import com.vms.entity.Officer;
+import com.vms.service.OfficeVisitorAccess;
+import jakarta.servlet.http.HttpServletRequest;
 import com.vms.repository.OfficerRepository;
 import com.vms.repository.VisitorRepository;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,7 +15,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/officers")
-@CrossOrigin("*")
 public class OfficerController {
 
     @Autowired
@@ -21,6 +22,9 @@ public class OfficerController {
 
     @Autowired
     private VisitorRepository visitorRepository;
+
+    @Autowired
+    private OfficeVisitorAccess officeAccess;
 
     @PostMapping("/add")
     public ResponseEntity<?> addOfficer(@RequestBody Officer officer) {
@@ -32,7 +36,13 @@ public class OfficerController {
     }
 
     @GetMapping("/list")
-    public ResponseEntity<List<Officer>> getAllOfficers() {
+    public ResponseEntity<List<Officer>> getAllOfficers(
+            HttpServletRequest request,
+            @SessionAttribute(name = AuthController.STAFF_ROLE_SESSION_ATTRIBUTE, required = false) String role) {
+        if (officeAccess.enabled() && !"SUPER_ADMIN".equals(role)) {
+            var scope = officeAccess.requireScope(request);
+            return ResponseEntity.ok(officerRepository.findById(scope.officerId()).stream().toList());
+        }
         return ResponseEntity.ok(officerRepository.findAll());
     }
 
@@ -42,7 +52,7 @@ public class OfficerController {
             @PathVariable Long id,
             @RequestBody OfficerUpdate update,
             @SessionAttribute(name = AuthController.STAFF_ROLE_SESSION_ATTRIBUTE, required = false) String role) {
-        if (!"ADMIN".equals(role)) {
+        if (!"ADMIN".equals(role) && !"SUPER_ADMIN".equals(role)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
@@ -82,7 +92,7 @@ public class OfficerController {
         officer.setPaMobileNumber(paMobile);
         officerRepository.save(officer);
 
-        if (!oldName.equals(name)) {
+        if (!officeAccess.enabled() && !oldName.equals(name)) {
             visitorRepository.renameOfficerOnVisits(oldName, name);
         }
         return ResponseEntity.noContent().build();
@@ -100,7 +110,7 @@ public class OfficerController {
             @PathVariable Long id,
             @RequestBody PassNameUpdate update,
             @SessionAttribute(name = AuthController.STAFF_ROLE_SESSION_ATTRIBUTE, required = false) String role) {
-        if (!"ADMIN".equals(role)) {
+        if (!"ADMIN".equals(role) && !"SUPER_ADMIN".equals(role)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
 
@@ -122,7 +132,18 @@ public class OfficerController {
 
     @DeleteMapping("/delete/{id}")
     public ResponseEntity<?> deleteOfficer(@PathVariable Long id) {
-        officerRepository.deleteById(id);
-        return ResponseEntity.ok().build();
+        return officerRepository.findById(id).<ResponseEntity<?>>map(officer -> {
+            if (visitorRepository.existsByContactPersonIgnoreCase(officer.getName())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(java.util.Map.of("error", "An officer linked to visitor records cannot be deleted."));
+            }
+            try {
+                officerRepository.delete(officer);
+                return ResponseEntity.ok().build();
+            } catch (org.springframework.dao.DataIntegrityViolationException ex) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(java.util.Map.of("error", "An officer linked to an office or tenure cannot be deleted."));
+            }
+        }).orElseGet(() -> ResponseEntity.notFound().build());
     }
 }

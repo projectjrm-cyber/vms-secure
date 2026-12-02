@@ -1,6 +1,7 @@
 package com.vms.controller;
 
 import com.vms.dto.LoginRequest;
+import com.vms.config.SessionAccessInterceptor;
 import com.vms.entity.User;
 import com.vms.repository.UserRepository;
 import com.vms.service.AuthService;
@@ -13,15 +14,14 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Optional;
+
 
 @RestController
 @RequestMapping("/auth")
-@CrossOrigin(origins = "*")
 public class AuthController {
 
-    static final String STAFF_ROLE_SESSION_ATTRIBUTE = "visitorRegistrationStaffRole";
-    static final String STAFF_NAME_SESSION_ATTRIBUTE = "visitorRegistrationStaffName";
+    public static final String STAFF_ROLE_SESSION_ATTRIBUTE = "visitorRegistrationStaffRole";
+    public static final String STAFF_NAME_SESSION_ATTRIBUTE = "visitorRegistrationStaffName";
 
     @Autowired
     private AuthService authService;
@@ -31,10 +31,15 @@ public class AuthController {
 
     /**
      * Handles User Registration.
-     * Sets default role to RECEPTIONIST if not provided.
+     * Self-registration creates a receptionist account.
      */
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody User user) {
+    public ResponseEntity<?> register(@RequestBody RegistrationRequest request) {
+        User user = new User();
+        user.setUsername(request.username());
+        user.setPassword(request.password());
+        user.setMobile(request.mobile());
+        user.setFullName(request.fullName());
         try {
             if (user.getUsername() == null || user.getUsername().isBlank() ||
                     user.getPassword() == null || user.getPassword().isBlank() ||
@@ -46,7 +51,8 @@ public class AuthController {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Username already exists!"));
             }
 
-            if (user.getRole() == null) user.setRole("RECEPTIONIST");
+            user.setRole("RECEPTIONIST");
+            user.setPassword(authService.encodePassword(user.getPassword()));
             if (user.getFullName() == null || user.getFullName().isBlank()) user.setFullName(user.getUsername());
             user.setActive(true);
 
@@ -69,41 +75,27 @@ public class AuthController {
                 return ResponseEntity.badRequest().body(Map.of("message", "Username and Password are required"));
             }
 
-            // Triggers audit record through AuthService
-            String result = authService.login(request);
-
-            if (result != null && result.toLowerCase().contains("login successful")) {
-                Optional<User> userOpt = userRepo.findByUsername(request.getUsername());
-                if (userOpt.isPresent()) {
-                    User user = userOpt.get();
-
-                    if (!user.getActive()) {
-                        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Account deactivated"));
-                    }
-
-                    // FIX: Using HashMap instead of Map.of to safely handle null database fields
-                    Map<String, Object> responseData = new HashMap<>();
-                    responseData.put("status", "success");
-                    responseData.put("userId", user.getId());
-                    String staffName = user.getFullName() == null || user.getFullName().isBlank()
-                            ? user.getUsername() : user.getFullName();
-                    HttpSession session = servletRequest.getSession();
-                    servletRequest.changeSessionId();
-                    session.setAttribute(STAFF_NAME_SESSION_ATTRIBUTE, staffName);
-                    session.setAttribute(STAFF_ROLE_SESSION_ATTRIBUTE, user.getRole());
-                    responseData.put("userName", staffName);
-                    responseData.put("role", user.getRole() != null ? user.getRole() : "USER");
-                    responseData.put("message", "Welcome, " + (user.getFullName() != null ? user.getFullName() : user.getUsername()));
-
-                    return ResponseEntity.ok(responseData);
-                }
+            User user = authService.login(request).orElse(null);
+            if (user == null) {
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                        .body(Map.of("status", "error", "message", "Invalid credentials or inactive account"));
             }
 
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(
-                    "status", "error",
-                    "message", result != null ? result : "Invalid Credentials"
-            ));
+            String staffName = user.getFullName() == null || user.getFullName().isBlank()
+                    ? user.getUsername() : user.getFullName();
+            HttpSession session = servletRequest.getSession();
+            servletRequest.changeSessionId();
+            session.setAttribute(SessionAccessInterceptor.USER_ID, user.getId());
+            session.setAttribute(STAFF_NAME_SESSION_ATTRIBUTE, staffName);
+            session.setAttribute(STAFF_ROLE_SESSION_ATTRIBUTE, user.getRole());
 
+            Map<String, Object> responseData = new HashMap<>();
+            responseData.put("status", "success");
+            responseData.put("userId", user.getId());
+            responseData.put("userName", staffName);
+            responseData.put("role", user.getRole() != null ? user.getRole() : "USER");
+            responseData.put("message", "Welcome, " + staffName);
+            return ResponseEntity.ok(responseData);
         } catch (Exception e) {
             e.printStackTrace(); // Log trace for debugging
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
@@ -120,19 +112,24 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session != null) {
+            Long userId = (Long) session.getAttribute(SessionAccessInterceptor.USER_ID);
             session.invalidate();
+            if (userId != null) {
+                authService.logoutUser(userId);
+            }
         }
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/logout/{userId}")
-    public ResponseEntity<Map<String, String>> logout(@PathVariable Long userId, HttpServletRequest request) {
-        logout(request);
-        try {
-            String status = authService.logoutUser(userId);
-            return ResponseEntity.ok(Map.of("message", status));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of("message", "Logout failed"));
+    public ResponseEntity<Void> logoutLegacy(@PathVariable Long userId, HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null || !userId.equals(session.getAttribute(SessionAccessInterceptor.USER_ID))) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
         }
+        return logout(request);
+    }
+
+    public record RegistrationRequest(String username, String password, String mobile, String fullName) {
     }
 }
