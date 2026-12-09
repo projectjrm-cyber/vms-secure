@@ -48,6 +48,17 @@ public class Visitor {
     private String photoPath;
     private String idProofPath;
 
+    @JsonIgnore
+    private String photoKey;
+
+    @JsonIgnore
+    private String idProofKey;
+
+    public String getPhotoKey() { return photoKey; }
+    public void setPhotoKey(String photoKey) { this.photoKey = photoKey; }
+    public String getIdProofKey() { return idProofKey; }
+    public void setIdProofKey(String idProofKey) { this.idProofKey = idProofKey; }
+
     // PostgreSQL BYTEA storage
     @JsonIgnore
     @Column(name = "photo_data", columnDefinition = "bytea")

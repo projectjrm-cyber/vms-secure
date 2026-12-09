@@ -3,17 +3,26 @@ const reportElement = id => document.getElementById(id);
 
 async function initializeCentralReporting() {
     try {
-        const response = await fetch('/api/reporting/options');
+        const response = await officeFetch('/api/reporting/options');
         if (!response.ok) return;
         centralReporting.options = await response.json();
         centralReporting.enabled = true;
         const options = centralReporting.options;
         reportElement('centralFilters').hidden = false;
-        reportElement('centralOfficeFilter').hidden = !options.superAdmin;
-        reportElement('centralTenureFilter').hidden = !options.superAdmin;
-        reportElement('historyOfficeFilter').hidden = !options.superAdmin;
+        reportElement('centralOfficeFilter').hidden = options.offices.length < 2;
+        reportElement('centralTenureFilter').hidden = options.offices.length < 2 && !options.superAdmin;
+        reportElement('historyOfficeFilter').hidden = options.offices.length < 2 && !options.superAdmin;
         reportElement('navCentralHistory').hidden = !options.mayReadHistory;
-        reportElement('navAuditLogs').hidden = !options.superAdmin;
+        const activity = reportElement('navAuditLogs');
+        activity.hidden = !(options.superAdmin || options.mayReadOfficeActivity);
+        if (options.mayReadOfficeActivity) {
+            const label = activity.querySelector('span');
+            delete label.dataset.i18n;
+            label.textContent = 'Office Activity';
+            const heading = reportElement('auditHeading');
+            delete heading.dataset.i18n;
+            heading.textContent = 'Office Activity';
+        }
         reportElement('historyExport').hidden = !options.mayExportHistory;
         if (options.superAdmin) {
             ['navEntry', 'navHistory'].forEach(id => { reportElement(id).hidden = true; });
@@ -24,30 +33,136 @@ async function initializeCentralReporting() {
             }
         }
         for (const form of [reportElement('centralFilterForm'), reportElement('centralHistoryForm')]) {
-            const select = form.elements.office;
-            select.add(new Option('All Offices', 'ALL'));
-            select.add(new Option('Commissioner of Police', 'COMMISSIONER'));
-            select.add(new Option('All DCPs', 'DCP'));
-            options.offices.forEach(({id, name, officerName}) =>
-                select.add(new Option(officerName ? name + ' / ' + officerName : name, String(id))));
+            initializeHierarchyFilters(form, options);
         }
+        applyDashboardFilters();
         if (location.pathname === '/centralized-visitor-history' && options.mayReadHistory) showView('centralHistory');
-        if (location.pathname === '/audit-logs' && options.superAdmin) showView('auditLogs');
+        if ((location.pathname === '/audit-logs' && options.superAdmin)
+            || (location.pathname === '/office-activity' && options.mayReadOfficeActivity)) showView('auditLogs');
     } catch (error) {
         console.error('Could not load reporting options', error);
     }
+}
+
+function initializeHierarchyFilters(form, options) {
+    const dashboard = form.id === 'centralFilterForm';
+    const units = new Map(options.units.map(unit => [String(unit.id), unit]));
+    const offices = options.offices.filter(office => !dashboard || office.reportable);
+    const division = form.elements.divisionId;
+    const office = form.elements.office;
+    const drilldown = form.querySelector('[data-subordinate-filters]');
+    const lineage = id => {
+        const result = [];
+        for (let current = units.get(String(id)); current; current = units.get(String(current.parentId))) result.push(current);
+        return result;
+    };
+    const belongs = (unitId, ancestorId) => lineage(unitId).some(unit => String(unit.id) === String(ancestorId));
+    if (options.singleDivision) {
+        const root = units.get(String(options.releaseDivision));
+        const scoped = root ? offices.filter(item => belongs(item.unitId, root.id)) : [];
+        division.replaceChildren(new Option('', root?.id || ''));
+        division.closest('label').hidden = true;
+        office.replaceChildren(new Option(root ? 'All ' + root.name + ' Offices' : 'All Authorized Offices', ''));
+        const leadOffices = scoped.filter(item => item.unitId === root?.id);
+        for (const item of leadOffices) office.add(new Option(item.name + ' – Own Office Only', 'office:' + item.id));
+        const subordinates = scoped.filter(item => item.unitId !== root?.id);
+        if (subordinates.length && (options.superAdmin || leadOffices.length)) {
+            office.add(new Option('All DCP Offices', 'descendants:' + root.id));
+        }
+        for (const item of subordinates) office.add(new Option(item.name, 'office:' + item.id));
+        const activeValue = 'office:' + options.operatingOffice;
+        if (!options.superAdmin && [...office.options].some(item => item.value === activeValue)) {
+            office.value = activeValue;
+        }
+        office.closest('label').hidden = !options.superAdmin && scoped.length <= 1;
+        reportElement('centralTenureFilter').hidden = true;
+        office.onchange = () => { if (dashboard) applyDashboardFilters(); };
+        return;
+    }
+    const divisions = options.units.filter(unit => unit.divisionRoot && offices.some(o => belongs(o.unitId, unit.id)));
+    division.replaceChildren(new Option('All Divisions', ''),
+        ...divisions.map(unit => new Option(unit.name, unit.id)));
+    division.closest('label').hidden = divisions.length === 0;
+    if (!options.superAdmin) {
+        const activeOffice = offices.find(item => item.id === options.operatingOffice);
+        division.value = lineage(activeOffice?.unitId).find(unit => unit.divisionRoot)?.id || '';
+    }
+
+    function addDrilldown(rootId, depth = 0) {
+        if (!drilldown) return;
+        while (drilldown.children.length > depth) drilldown.lastElementChild.remove();
+        const children = options.units.filter(unit => unit.parentId === rootId
+            && offices.some(item => belongs(item.unitId, unit.id)));
+        if (!children.length) return;
+        const label = document.createElement('label');
+        label.className = 'text-sm font-semibold';
+        label.textContent = 'Subordinate Office';
+        const select = document.createElement('select');
+        select.className = 'cyber-input fld';
+        select.dataset.subordinate = 'true';
+        select.add(new Option('All in selected scope', ''));
+        for (const unit of children) {
+            const own = offices.filter(item => item.unitId === unit.id);
+            for (const item of own) select.add(new Option(item.name + ' – Own Office Only', 'office:' + item.id));
+            if (!own.length || offices.some(item => item.unitId !== unit.id && belongs(item.unitId, unit.id))) {
+                select.add(new Option(unit.name + ' and subordinate offices', 'unit:' + unit.id));
+            }
+        }
+        select.onchange = () => {
+            addDrilldown(select.value.startsWith('unit:') ? Number(select.value.split(':')[1]) : null, depth + 1);
+            applyDashboardFilters();
+        };
+        label.append(select);
+        drilldown.append(label);
+    }
+
+    function populateOffices() {
+        const selected = units.get(division.value);
+        const visible = selected ? offices.filter(item => belongs(item.unitId, selected.id)) : offices;
+        office.replaceChildren(new Option(selected ? 'All ' + selected.name + ' Offices' : 'All Authorized Offices', ''));
+        if (selected && visible.some(item => item.unitId !== selected.id)) {
+            office.add(new Option('All Subordinate Offices', 'descendants:' + selected.id));
+        }
+        for (const item of visible) {
+            office.add(new Option(item.name + ' – Own Office Only', 'office:' + item.id));
+            if (item.unitId && visible.some(child => child.unitId !== item.unitId && belongs(child.unitId, item.unitId))) {
+                office.add(new Option(item.name + ' and subordinate offices', 'unit:' + item.unitId));
+            }
+        }
+        office.closest('label').hidden = !options.superAdmin && visible.length < 2;
+        drilldown?.replaceChildren();
+    }
+    populateOffices();
+    if (!options.superAdmin && options.operatingOffice) {
+        const value = 'office:' + options.operatingOffice;
+        if (Array.from(office.options).some(option => option.value === value)) office.value = value;
+    }
+    division.onchange = () => {
+        populateOffices();
+        if (dashboard) applyDashboardFilters();
+    };
+    office.onchange = () => {
+        const [kind, id] = office.value.split(':');
+        drilldown?.replaceChildren();
+        if (kind === 'unit' || kind === 'descendants') addDrilldown(Number(id));
+        if (dashboard) applyDashboardFilters();
+    };
 }
 
 function reportParams(form) {
     const params = new URLSearchParams();
     for (const [key, value] of new FormData(form)) {
         if (!value.trim()) continue;
-        if (key === 'office') {
-            params.set(/^\d+$/.test(value) ? 'officeId' : 'officeType', value);
-        } else {
+        if (key === 'office' || key === 'datePreset') continue;
+        else {
             params.set(key, value);
         }
     }
+    const subordinate = Array.from(form.querySelectorAll('[data-subordinate]')).map(select => select.value).filter(Boolean);
+    const [kind, id] = (subordinate.pop() || form.elements.office.value).split(':');
+    if (kind === 'office') params.set('officeId', id);
+    if (kind === 'unit' || kind === 'descendants') params.set('unitId', id);
+    if (kind === 'descendants') params.set('descendantsOnly', 'true');
     return params;
 }
 
@@ -58,7 +173,8 @@ function dashboardReportParams() {
 let centralDashboardRequest = 0;
 async function refreshCentralDashboard() {
     const id = ++centralDashboardRequest;
-    const response = await fetch('/api/reporting/dashboard?' + dashboardReportParams());
+    const response = await officeFetch('/api/reporting/dashboard?' + dashboardReportParams());
+    if (id !== centralDashboardRequest) return;
     if (!response.ok) throw new Error('Could not load the selected dashboard metrics.');
     const {totals, hourly, purposes, recent} = await response.json();
     if (id !== centralDashboardRequest) return;
@@ -66,20 +182,67 @@ async function refreshCentralDashboard() {
     reportElement('statInside').textContent = totals.inside;
     reportElement('statExits').textContent = totals.todayExits;
     reportElement('statPending').textContent = totals.pending;
-    reportElement('centralMetricSummary').textContent = [
+    const scopeForm = reportElement('centralFilterForm');
+    const selectedId = new URLSearchParams(dashboardReportParams()).get('officeId');
+    const selectedOffice = centralReporting.options.offices.find(item => String(item.id) === selectedId);
+    const scopeLabel = [scopeForm.elements.divisionId, scopeForm.elements.office,
+        ...scopeForm.querySelectorAll('[data-subordinate]')].filter(select => select.value && !select.closest('label').hidden)
+        .map(select => select.selectedOptions[0].text).join(' → ') || 'All authorized offices';
+    reportElement('centralMetricSummary').textContent = scopeLabel + ' · '
+        + [scopeForm.elements.datePreset.selectedOptions[0].text, selectedOffice?.officerName].filter(Boolean).join(' · ') + ' · ' + [
         ['Total visits', totals.visits], ['Approved', totals.approved], ['Rejected', totals.rejected],
-        ['Checked in', totals.checkedIn], ['Checked out', totals.checkedOut], ['Repeat visits', totals.repeatVisits]
+        ['Completed', totals.completed], ['Checked in', totals.checkedIn], ['Checked out', totals.checkedOut], ['Repeat visits', totals.repeatVisits]
     ].map(([label, value]) => uiText(label) + ': ' + value).join(' | ');
     renderTrend([], hourly);
     renderPurposeChart([], purposes);
     renderRecentVisitors(recent);
 }
 
-reportElement('centralFilterForm').addEventListener('submit', event => {
+function applyDashboardFilters() {
+    const form = reportElement('centralFilterForm');
+    centralReporting.filters = reportParams(form).toString();
+    const scope = [form.elements.divisionId, form.elements.office, ...form.querySelectorAll('[data-subordinate]')]
+        .filter(select => select.value && !select.closest('label').hidden).map(select => select.selectedOptions[0].text);
+    const date = form.elements.datePreset.selectedOptions[0].text;
+    const summary = reportElement('centralMetricSummary');
+    summary.textContent = [scope.join(' → ') || 'All authorized offices', date, 'Loading'].join(' · ');
+    renderRecentVisitors([]);
+    renderTrend([], []);
+    renderPurposeChart([], []);
+    for (const id of ['statToday', 'statInside', 'statExits', 'statPending']) reportElement(id).textContent = '—';
+    refreshCentralDashboard().catch(error => { summary.textContent = error.message; });
+}
+
+const dashboardForm = reportElement('centralFilterForm');
+dashboardForm.addEventListener('submit', event => {
     event.preventDefault();
-    centralReporting.filters = reportParams(event.currentTarget).toString();
-    refreshCentralDashboard().catch(error => { reportElement('centralMetricSummary').textContent = error.message; });
+    applyDashboardFilters();
 });
+dashboardForm.elements.datePreset.onchange = event => {
+    const preset = event.target.value;
+    const form = event.target.form;
+    if (preset === 'CUSTOM') return;
+    const date = new Date(new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Kolkata',
+        year: 'numeric', month: '2-digit', day: '2-digit'}).format(new Date()) + 'T00:00:00Z');
+    const from = new Date(date);
+    if (preset === 'YESTERDAY') {
+        date.setUTCDate(date.getUTCDate() - 1);
+        from.setTime(date.getTime());
+    } else if (preset === 'WEEK') {
+        from.setUTCDate(from.getUTCDate() - (from.getUTCDay() + 6) % 7);
+    } else if (preset === 'MONTH') {
+        from.setUTCDate(1);
+    }
+    form.elements.from.value = preset === 'ALL' ? '' : from.toISOString().slice(0, 10);
+    form.elements.to.value = preset === 'ALL' ? '' : date.toISOString().slice(0, 10);
+    applyDashboardFilters();
+};
+for (const field of [dashboardForm.elements.from, dashboardForm.elements.to]) {
+    field.onchange = () => {
+        dashboardForm.elements.datePreset.value = 'CUSTOM';
+        applyDashboardFilters();
+    };
+}
 
 const historyForm = reportElement('centralHistoryForm');
 let historyFilters = '';
@@ -93,8 +256,18 @@ const reportCell = (row, value) => {
     return cell;
 };
 
+function selectedHistoryParams() {
+    const params = new URLSearchParams(centralReporting.filters);
+    const local = new URLSearchParams(historyFilters);
+    if (local.has('divisionId') || local.has('officeId') || local.has('unitId')) {
+        for (const key of ['divisionId', 'officeId', 'unitId', 'descendantsOnly']) params.delete(key);
+    }
+    for (const [key, value] of local) params.set(key, value);
+    return params;
+}
+
 function downloadHistory() {
-    const params = new URLSearchParams(historyFilters);
+    const params = selectedHistoryParams();
     if (historyProfile) params.set('profileId', historyProfile);
     window.location.href = '/api/reporting/history/export?' + params;
 }
@@ -103,7 +276,7 @@ async function loadHistoryPage(page) {
     const token = ++historyRequest;
     const summary = reportElement('historySummary');
     const table = reportElement('centralHistoryRows');
-    const params = new URLSearchParams(historyFilters);
+    const params = selectedHistoryParams();
     params.set('page', page);
     if (historyProfile) params.set('profileId', historyProfile);
     table.replaceChildren();
@@ -119,7 +292,7 @@ async function loadHistoryPage(page) {
         const profile = result.profile;
         summary.textContent = profile
             ? [profile.name + ' (' + profile.mobile + ')', 'Authorized lifetime visits: ' + profile.totalVisits,
-                'Commissioner: ' + profile.commissionerVisits, 'DCP: ' + profile.dcpVisits,
+
                 'Current incumbents: ' + profile.currentVisits, 'Previous incumbents: ' + profile.previousVisits,
                 'Offices visited: ' + profile.officesVisited].join(' | ')
             : 'Matching visits: ' + result.total;
@@ -211,7 +384,8 @@ async function loadAuditPage(page) {
     const token = ++auditRequest;
     const info = reportElement('auditPageInfo');
     try {
-        const response = await fetch('/api/admin/audit?page=' + page);
+        const endpoint = centralReporting.options.superAdmin ? '/api/admin/audit/sessions' : '/api/offices/activity';
+        const response = await fetch(endpoint + '?page=' + page);
         if (!response.ok) throw new Error('Could not load audit logs.');
         const events = await response.json();
         if (token !== auditRequest) return;
@@ -219,10 +393,13 @@ async function loadAuditPage(page) {
         table.replaceChildren();
         events.forEach(event => {
             const row = table.insertRow();
-            [formatReportDate(event.occurredAt), event.actorUserId || event.actorType, event.action, event.officeId,
-                [event.recordType, event.recordId].filter(Boolean).join(' '),
-                [event.authorizationReference, event.scopeSummary].filter(Boolean).join(' | ')]
-                .forEach(value => reportCell(row, value));
+            reportCell(row, event.username);
+            reportCell(row, event.officerNames || '—').classList.add('whitespace-pre-line');
+            reportCell(row, event.officeNames || '—').classList.add('whitespace-pre-line');
+            reportCell(row, event.sessionRecord ? formatReportDate(event.loginTime) : 'Session not recorded');
+            reportCell(row, event.sessionRecord ? (formatReportDate(event.logoutTime) || 'No sign-out recorded') : '—');
+            reportCell(row, event.duration || '—');
+            reportCell(row, event.visitorEntries || '—').classList.add('whitespace-pre-line');
         });
         centralReporting.auditPage = page;
         info.textContent = 'Page ' + (page + 1);
@@ -234,84 +411,3 @@ async function loadAuditPage(page) {
 }
 reportElement('auditPrev').addEventListener('click', () => loadAuditPage(centralReporting.auditPage - 1));
 reportElement('auditNext').addEventListener('click', () => loadAuditPage(centralReporting.auditPage + 1));
-
-
-const grantForm = reportElement('historyGrantForm');
-const grantMessage = reportElement('grantMessage');
-let grantSequence = 0;
-
-async function loadGrantUsers() {
-    const previous = grantForm.elements.userId.value;
-    try {
-        const response = await fetch('/api/admin/history-grants/eligible-users');
-        if (!response.ok) throw new Error('Could not load eligible staff accounts.');
-        const users = await response.json();
-        grantForm.elements.userId.replaceChildren(new Option('Select staff account', ''));
-        users.forEach(user => {
-            grantForm.elements.userId.add(new Option(user.name + ' / ' + (user.officeName || user.role), user.id));
-        });
-        grantForm.elements.userId.value = previous;
-        grantForm.elements.officeId.replaceChildren(new Option('All authorized offices', ''));
-        centralReporting.options.offices.forEach(item => grantForm.elements.officeId.add(new Option(item.name, item.id)));
-        await loadStaffGrants();
-    } catch (error) { grantMessage.textContent = error.message; }
-}
-
-async function loadStaffGrants() {
-    const seq = ++grantSequence;
-    const list = reportElement('grantHistory');
-    const user = grantForm.elements.userId.value;
-    list.replaceChildren();
-    if (!user) return;
-    const response = await fetch('/api/admin/history-grants?userId=' + encodeURIComponent(user));
-    if (!response.ok) throw new Error('Could not load grants for this account.');
-    const grants = await response.json();
-    if (seq !== grantSequence) return;
-    grants.forEach(grant => {
-        const item = document.createElement('li');
-        item.className = 'py-2 flex items-center flex-wrap gap-3 text-sm';
-        const office = centralReporting.options.offices.find(option => option.id === grant.officeId);
-        const label = document.createElement('span');
-        const expired = grant.expiresAt && new Date(grant.expiresAt) <= new Date();
-        label.textContent = [grant.permission, office?.name || 'All authorized offices', grant.authorizationReference,
-            grant.revokedAt ? 'Revoked' : expired ? 'Expired' : 'Active'].join(' | ');
-        item.append(label);
-        if (!grant.revokedAt && !expired) {
-            addReportButton(item, 'Revoke', async () => {
-                const confirm = await Swal.fire({title: 'Revoke this access grant?', showCancelButton: true});
-                if (!confirm.isConfirmed) return;
-                try {
-                    const update = await fetch('/api/admin/history-grants/' + grant.id, {method: 'DELETE'});
-                    if (!update.ok) throw new Error('Could not revoke access.');
-                    await Promise.all([loadStaffGrants(), loadAuditPage(0)]);
-                } catch (error) { grantMessage.textContent = error.message; }
-            });
-        }
-        list.append(item);
-    });
-}
-
-grantForm.elements.userId.addEventListener('change', () => {
-    grantMessage.textContent = '';
-    loadStaffGrants().catch(error => { grantMessage.textContent = error.message; });
-});
-grantForm.addEventListener('submit', async event => {
-    event.preventDefault();
-    const fields = grantForm.elements;
-    try {
-        const body = {
-            userId: Number(fields.userId.value),
-            officeId: fields.officeId.value ? Number(fields.officeId.value) : null,
-            permission: fields.permission.value,
-            authorizationReference: fields.authorizationReference.value.trim(),
-            expiresAt: fields.expiresAt.value ? new Date(fields.expiresAt.value).toISOString() : null
-        };
-        const response = await fetch('/api/admin/history-grants', {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
-        });
-        if (!response.ok) throw new Error('Could not save grant. Check the account, reference, and expiry.');
-        grantMessage.textContent = 'Access grant saved.';
-        fields.authorizationReference.value = '';
-        await Promise.all([loadStaffGrants(), loadAuditPage(0)]);
-    } catch (error) { grantMessage.textContent = error.message; }
-});

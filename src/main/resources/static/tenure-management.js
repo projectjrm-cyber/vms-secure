@@ -66,30 +66,70 @@
         const officeId = office.value;
         replace.disabled = true;
         try {
-            const response = await fetch('/api/admin/offices/replacement-candidates');
-            if (!response.ok) throw new Error('Could not load officers.');
-            const officers = await response.json();
-            if (!officers.length) throw new Error('No active officer is available for replacement.');
-            const options = Object.fromEntries(officers.map(item => [item.id, item.name.replace(/[&<>"']/g, ' ')]));
+            const form = document.createElement('div');
+            form.className = 'space-y-3 text-left';
+            const summary = document.createElement('p');
+            summary.textContent = office.selectedOptions[0].text + ' · ' + outgoing.designation
+                + '. Unresolved visits will be handed over to the incoming officer.';
+            form.append(summary);
+            const fields = {};
+            for (const [key, caption, type] of [
+                ['name', 'Incoming officer full name', 'text'],
+                ['serviceCategory', 'Service suffix (IPS / KSPS)', 'text'],
+                ['mobile', 'Mobile number', 'tel'],
+                ['officePhone', 'Office telephone', 'tel'],
+                ['photo', 'Photograph', 'file']
+            ]) {
+                const label = document.createElement('label');
+                label.className = 'block text-sm font-semibold';
+                label.textContent = caption;
+                const input = document.createElement('input');
+                input.type = type;
+                input.name = key;
+                input.className = 'cyber-input block w-full p-2 rounded-xl';
+                if (key === 'photo') input.accept = 'image/jpeg,image/png';
+                label.append(input);
+                form.append(label);
+                fields[key] = input;
+            }
             const choice = await Swal.fire({
                 title: 'Transfer / Replace Officer',
-                text: 'The outgoing tenure will close and unresolved visits will move to the incoming officer.',
-                input: 'select', inputOptions: options, inputPlaceholder: 'Select incoming officer',
+                html: form,
                 showCancelButton: true,
-                inputValidator: value => value ? undefined : 'Select an incoming officer.'
+                showLoaderOnConfirm: true,
+                allowOutsideClick: () => !Swal.isLoading(),
+                confirmButtonText: 'Save replacement',
+                preConfirm: async () => {
+                    const officer = {expectedTenureId: outgoing.id};
+                    for (const key of ['name', 'serviceCategory', 'mobile', 'officePhone']) officer[key] = fields[key].value.trim();
+                    if (!officer.name) {
+                        Swal.showValidationMessage('Enter the incoming officer’s full name.');
+                        return false;
+                    }
+                    const body = new FormData();
+                    body.set('officer', new Blob([JSON.stringify(officer)], {type: 'application/json'}));
+                    if (fields.photo.files[0]) body.set('photo', fields.photo.files[0]);
+                    try {
+                        const response = await fetch('/api/admin/offices/' + officeId + '/transfer/new-officer', {
+                            method: 'POST', body
+                        });
+                        if (response.ok) return await response.json();
+                        const reason = response.status === 409
+                            ? 'The officer already exists or the tenure changed. Check the officer list and refresh the tenure.'
+                            : 'Check the officer details and use a JPEG or PNG under 2 MB.';
+                        Swal.showValidationMessage(reason);
+                    } catch {
+                        Swal.showValidationMessage('Could not reach VMS. Check the current tenure before retrying.');
+                    }
+                    return false;
+                }
             });
             if (!choice.isConfirmed) return;
-            const transfer = await fetch('/api/admin/offices/' + officeId + '/transfer', {
-                method: 'POST', headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({expectedTenureId: outgoing.id, incomingOfficerId: Number(choice.value)})
-            });
-            if (!transfer.ok) throw new Error(transfer.status === 409
-                ? 'The selected officer has a current tenure or the office changed. Refresh and try again.'
-                : 'The transfer could not be completed.');
-            const result = await transfer.json();
+            const result = choice.value;
             message.textContent = 'Replacement saved. Handed-over visits: ' + result.handedOverVisits
                 + '. Outgoing accounts removed from this office: ' + result.revokedAccounts + '.';
             await readTenures();
+            await load();
         } catch (error) {
             message.textContent = error.message;
         } finally {
@@ -99,7 +139,7 @@
 
     fetch('/api/admin/offices').then(async response => {
         if (!response.ok) return;
-        for (const item of await response.json()) {
+        for (const item of (await response.json()).filter(item => item.active)) {
             const option = new Option(item.name, item.id);
             option.dataset.active = String(item.active);
             office.add(option);

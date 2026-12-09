@@ -32,7 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(classes = VisitorManagementApplication.class, properties = "vms.messaging.auth-token=fixture-auth-token")
+@SpringBootTest(classes = VisitorManagementApplication.class, properties = {
+        "vms.messaging.auth-token=fixture-auth-token", "vms.links.public-base-url=http://localhost:8080",
+        "vms.messaging.account-sid=", "vms.messaging.whatsapp-number=", "vms.release.reference-root=",
+        "vms.messaging.mock=true", "vms.messaging.worker-enabled=false"
+})
 @AutoConfigureMockMvc
 @Transactional
 @EnabledIfEnvironmentVariable(named = "SPRING_PROFILES_ACTIVE", matches = ".*\\bcentralized\\b.*")
@@ -42,6 +46,32 @@ class CentralizedOfficeTests {
     @Autowired ObjectMapper json;
     @Autowired com.vms.repository.VisitorRepository repository;
     @Autowired jakarta.persistence.EntityManager entityManager;
+
+    @Test
+    void globallyEnabledNotificationsUseVerifiedMappingsForEachOffice() throws Exception {
+        MockHttpSession admin = session("notification-route-admin", "SUPER_ADMIN");
+        Office first = createOffice(admin, 1);
+        Office second = createOffice(admin, 2);
+        for (Office office : new Office[]{first, second}) {
+            String recipient = office == first ? "+919999999991" : "+919999999992";
+            mvc.perform(put("/api/admin/offices/{id}/notification", office.id()).session(admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"recipient\":\"" + recipient + "\",\"verified\":true}"))
+                    .andExpect(status().isNoContent());
+        }
+        mvc.perform(put("/api/admin/settings/whatsapp").session(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"enabled\":true,\"provider\":\"META\"}"))
+                .andExpect(status().isOk());
+
+        long firstVisit = register(first, "First Visitor", "9000000001", "3456");
+        long secondVisit = register(second, "Second Visitor", "9000000002", "3456");
+        assertThat(jdbc.sql("""
+                SELECT recipient FROM whatsapp_outbox WHERE visit_id IN (:first, :second) ORDER BY recipient
+                """).param("first", firstVisit).param("second", secondVisit).query(String.class).list())
+                .containsExactly("+919999999991", "+919999999992");
+        mvc.perform(get("/api/visitors/{id}", firstVisit).session(second.session()))
+                .andExpect(status().isNotFound());
+    }
 
     @Test
     void registersSeparateVisitsWithSharedIdentityAndKeepsOfficeRecordsPrivate() throws Exception {
@@ -148,6 +178,10 @@ class CentralizedOfficeTests {
                 .andExpect(jsonPath("$.scope.officerName").value("Replacement Demo"));
         Office replacementOffice = new Office(office.id(), office.session(), "Replacement Demo", office.station());
         long newVisit = register(replacementOffice, "New Tenure Demo", "9000000013", "5678");
+        jdbc.sql("""
+                INSERT INTO office_notifications(office_id, officer_tenure_id, recipient, template_sid, verified, enabled)
+                VALUES (:office, :tenure, '+910000000000', 'fixture-template', true, true)
+                """).param("office", office.id()).param("tenure", currentTenure(office.id())).update();
         setNotificationSid(newVisit, "SM-incoming-fixture");
         replyToNotification("SM-incoming-fixture");
         assertThat(visitStatus(newVisit)).isEqualTo("APPROVED");
@@ -181,7 +215,7 @@ class CentralizedOfficeTests {
     }
 
     private void setNotificationSid(long visit, String sid) {
-        jdbc.sql("UPDATE visitors SET whatsapp_message_sid = :sid WHERE id = :visit")
+        jdbc.sql("UPDATE visitors SET whatsapp_message_sid = :sid, notification_recipient = '+910000000000' WHERE id = :visit")
                 .param("sid", sid).param("visit", visit).update();
     }
 
@@ -211,7 +245,7 @@ class CentralizedOfficeTests {
                 .param("id", officeId).query(Long.class).single();
     }
 
-    private void assign(MockHttpSession admin, long office, MockHttpSession staff, long officer) throws Exception {
+    private void assign(MockHttpSession admin, long office, MockHttpSession staff, Long officer) throws Exception {
         mvc.perform(put("/api/admin/offices/{id}/users/{userId}", office,
                         staff.getAttribute(SessionAccessInterceptor.USER_ID)).session(admin)
                         .contentType(MediaType.APPLICATION_JSON).content("""
@@ -231,7 +265,7 @@ class CentralizedOfficeTests {
 
         mvc.perform(get("/api/reporting/dashboard").session(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(2))
-                .andExpect(jsonPath("$.recent[0].fullName").doesNotExist());
+                .andExpect(jsonPath("$.recent[0].fullName").isNotEmpty());
         mvc.perform(get("/api/reporting/dashboard").param("officeType", "DCP").session(admin))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(1))
                 .andExpect(jsonPath("$.purposes[0].total").value(1));
@@ -244,7 +278,8 @@ class CentralizedOfficeTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(1))
                 .andExpect(jsonPath("$.recent[0].id").value(first));
 
-        mvc.perform(get("/api/reporting/history").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/reporting/history").session(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(2));
         mvc.perform(get("/api/reporting/history/{id}", first).session(dcp.session())).andExpect(status().isForbidden());
         mvc.perform(get("/api/reporting/history").session(commissioner.session())).andExpect(status().isForbidden());
         long commissionerGrant = grant(admin, commissioner.session(), dcp.id(), "CURRENT_HISTORY");
@@ -260,7 +295,7 @@ class CentralizedOfficeTests {
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/reporting/history/export").session(commissioner.session()))
                 .andExpect(status().isForbidden());
-        mvc.perform(get("/api/reporting/history/export").session(admin)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/reporting/history/export").session(admin)).andExpect(status().isOk());
         grant(admin, admin, dcp.id(), "EXPORT_HISTORY");
         mvc.perform(get("/api/reporting/history/export").session(admin)).andExpect(status().isOk())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("Scope Office 6")));
@@ -297,6 +332,216 @@ class CentralizedOfficeTests {
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("VISITOR_HISTORY_EXPORTED")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("HISTORICAL_VISIT_READ")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("VISITOR_REPORT_EXPORTED")));
+    }
+
+    @Test
+    void directoryAndOperationalHierarchySupportIndependentAssignmentsAndRecursiveReports() throws Exception {
+        MockHttpSession admin = session("hierarchy-admin-fixture", "SUPER_ADMIN");
+        mvc.perform(get("/api/admin/officer-directory").session(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sourceUpdatedOn").value("2026-12-04"))
+                .andExpect(jsonPath("$.units[?(@.officeName == 'DCP Electronic City')].officer.fullName",
+                        org.hamcrest.Matchers.contains("Narayana M")));
+
+        Office chief = createOffice(admin, 201, "COMMISSIONER");
+        Office south = createOffice(admin, 202, "COMMISSIONER");
+        Office north = createOffice(admin, 203, "COMMISSIONER");
+        Office electronicCity = createOffice(admin, 204);
+        setParent(admin, south, chief);
+        setParent(admin, north, chief);
+        setParent(admin, electronicCity, south);
+        for (Office division : List.of(south, north)) {
+            mvc.perform(put("/api/admin/units/{id}", unit(division)).session(admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(java.util.Map.of("name", division == south ? "South Division" : "North Division",
+                                "parentId", unit(chief), "divisionRoot", true, "active", true))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.divisionRoot").value(true));
+        }
+
+
+        long visit = register(electronicCity, "Synthetic South Visitor", "9000000204", "1234");
+        register(north, "Synthetic North Visitor", "9000000203", "4567");
+        grantReport(admin, south);
+        mvc.perform(get("/api/reporting/options").session(south.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.units[?(@.divisionRoot == true)].id",
+                        org.hamcrest.Matchers.contains(unit(south).intValue())));
+        mvc.perform(get("/api/reporting/dashboard").session(south.session())
+                        .param("divisionId", unit(north).toString())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/reporting/dashboard").session(admin)
+                        .param("divisionId", unit(south).toString()).param("unitId", unit(south).toString())
+                        .param("descendantsOnly", "true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totals.visits").value(1));
+        mvc.perform(get("/api/reporting/dashboard").session(admin)
+                        .param("divisionId", unit(south).toString()).param("officeId", String.valueOf(south.id())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(0));
+        mvc.perform(get("/api/reporting/history").session(admin)
+                        .param("divisionId", unit(south).toString())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+        grantReport(admin, chief);
+        mvc.perform(get("/api/reporting/dashboard").session(south.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(1));
+        mvc.perform(get("/api/reporting/dashboard").session(chief.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(2));
+        mvc.perform(get("/api/reporting/dashboard").session(south.session()).param("officeId", String.valueOf(north.id())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totals.visits").value(0));
+        mvc.perform(get("/api/visitors/photo/{id}", visit).session(south.session()))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/offices/current").session(south.session())
+                        .param("operatingOffice", String.valueOf(electronicCity.id())))
+                .andExpect(status().isForbidden());
+
+        var designation = json.readTree(mvc.perform(post("/api/admin/designations").session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Synthetic Custom Designation\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        var added = json.readTree(mvc.perform(post("/api/officers/add").session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Synthetic Manual Officer\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long officer = added.get("id").asLong();
+        for (int n : List.of(205, 206)) {
+            var newOffice = json.readTree(mvc.perform(post("/api/admin/offices").session(admin)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsString(java.util.Map.of("name", "Additional office " + n, "code", "EXTRA-" + n))))
+                    .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+            long id = newOffice.get("id").asLong();
+            mvc.perform(post("/api/admin/offices/{id}/incumbent", id).session(admin)
+                            .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of(
+                                "officerId", officer, "designationCode", designation.get("code").asText(),
+                                "startsOn", "2024-01-01", "assignmentType", n == 205 ? "PRIMARY" : "ADDITIONAL_CHARGE"))))
+                    .andExpect(status().isCreated());
+            assign(admin, id, south.session(), officer);
+        }
+        mvc.perform(get("/api/offices/operational").session(south.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3));
+        var newUnit = json.readTree(mvc.perform(post("/api/admin/units").session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of(
+                                "name", "Electronic City ACP", "parentId", unit(electronicCity), "active", true))))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        mvc.perform(post("/api/admin/offices").session(admin).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("name", "Electronic City ACP",
+                                "code", "NEW-ECITY-ACP", "unitId", newUnit.get("id").asLong()))))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/reporting/options").session(south.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.offices[?(@.name == 'Electronic City ACP')].name",
+                        org.hamcrest.Matchers.contains("Electronic City ACP")));
+        mvc.perform(get("/api/reporting/options").session(north.session())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.offices[?(@.name == 'Electronic City ACP')]").isEmpty());
+        assertThat(jdbc.sql("SELECT registered_by_user_id FROM visitors WHERE id = :id")
+                .param("id", visit).query(Long.class).single())
+                .isEqualTo(electronicCity.session().getAttribute(SessionAccessInterceptor.USER_ID));
+        mvc.perform(put("/api/admin/units/{id}", unit(chief)).session(admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("name", "Cycle", "parentId", unit(electronicCity)))))
+                .andExpect(status().isConflict());
+    }
+
+    private Long unit(Office office) {
+        return jdbc.sql("SELECT unit_id FROM offices WHERE id = :id").param("id", office.id()).query(Long.class).single();
+    }
+
+    private void setParent(MockHttpSession admin, Office child, Office parent) throws Exception {
+        mvc.perform(put("/api/admin/units/{id}", unit(child)).session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of(
+                                "name", "Fixture unit " + child.id(), "parentId", unit(parent)))))
+                .andExpect(status().isOk());
+    }
+
+    private void grantReport(MockHttpSession admin, Office office) throws Exception {
+        mvc.perform(put("/api/admin/users/{id}/permissions",
+                        office.session().getAttribute(SessionAccessInterceptor.USER_ID)).session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of(
+                                "officeId", office.id(), "operation", "REPORT", "includeDescendants", true))))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void auditLinksVisitorsAndLogoutToTheExactLoginSession() throws Exception {
+        MockHttpSession admin = session("session-audit-admin", "SUPER_ADMIN");
+        Office office = createOffice(admin, 208);
+        mvc.perform(put("/api/admin/offices/{id}/signup-code", office.id()).session(admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"test-ecity-office-code\"}"))
+                .andExpect(status().isNoContent());
+        String credentials = """
+                {"username":"audit-session-staff","password":"audit-test-password"}
+                """;
+        var registration = json.createObjectNode().put("username", "audit-session-staff")
+                .put("password", "audit-test-password").put("confirmPassword", "audit-test-password").put("mobile", "9000000208")
+                .put("officeId", office.id()).put("role", "SUPER_ADMIN");
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(registration.deepCopy().put("officeId", Long.MAX_VALUE).toString()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.officeId").isNotEmpty());
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(registration.deepCopy().put("officeCode", "incorrect-office-code").toString()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.officeCode").isNotEmpty());
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(registration.put("officeCode", "test-ecity-office-code").toString()))
+                .andExpect(status().isOk());
+        MockHttpSession first = (MockHttpSession) mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials)).andExpect(status().isOk()).andExpect(jsonPath("$.role").value("RECEPTIONIST"))
+                .andReturn().getRequest().getSession(false);
+        mvc.perform(get("/api/offices/current").session(first)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope.officeId").value(office.id()));
+        MockHttpSession second = (MockHttpSession) mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(credentials)).andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+        register(new Office(office.id(), first, office.officer(), office.station()), "First Session Visitor", "9000000208", "1234");
+        register(new Office(office.id(), second, office.officer(), office.station()), "Second Session Visitor", "9000000209", "5678");
+        mvc.perform(post("/auth/logout").session(first)).andExpect(status().isNoContent());
+        entityManager.flush();
+        mvc.perform(get("/api/admin/audit/sessions").session(second)).andExpect(status().isForbidden());
+        var activity = json.readTree(mvc.perform(get("/api/admin/audit/sessions").session(admin))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(activity.get(0).get("visitorEntries").asText()).contains("Second Session Visitor");
+        assertThat(activity.get(0).get("logoutTime").isNull()).isTrue();
+        assertThat(activity.get(1).get("visitorEntries").asText()).contains("First Session Visitor");
+        assertThat(activity.get(1).get("logoutTime").isNull()).isFalse();
+        assertThat(activity.get(1).get("duration").asText()).matches("\\d{2}:\\d{2}:\\d{2}");
+        assertThat(activity.get(1).get("officerNames").asText()).isEqualTo(office.officer());
+        assertThat(activity.get(1).get("officeNames").asText()).isEqualTo("Scope Office 208");
+    }
+
+    @Test
+    void officeActivityHidesSiblingVisitsUntilScopedPermissionIsGranted() throws Exception {
+        MockHttpSession admin = session("office-activity-admin", "SUPER_ADMIN");
+        Office own = createOffice(admin, 209);
+        Office child = createOffice(admin, 210);
+        Office sibling = createOffice(admin, 211);
+        setParent(admin, child, own);
+        MockHttpSession officer = session("office-activity-officer", "OFFICER");
+        assign(admin, own.id(), officer, officerId(own.officer()));
+        register(own, "Activity Own Visitor", "9000000210", "1234");
+        register(child, "Activity Child Visitor", "9000000211", "1234");
+        register(sibling, "Activity Sibling Visitor", "9000000212", "1234");
+        mvc.perform(get("/api/offices/activity").session(own.session())).andExpect(status().isForbidden());
+        mvc.perform(get("/api/offices/activity").session(officer)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Activity Own Visitor")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Activity Child Visitor"))))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Activity Sibling Visitor"))));
+        mvc.perform(put("/api/admin/users/{id}/permissions", officer.getAttribute(SessionAccessInterceptor.USER_ID))
+                        .session(admin).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(java.util.Map.of(
+                                "officeId", own.id(), "operation", "OFFICE_ACTIVITY", "includeDescendants", true))))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/offices/activity").session(officer)).andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Activity Own Visitor")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Activity Child Visitor")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Activity Sibling Visitor"))));
+    }
+
+    @Test
+    void replacementFormCreatesIncomingOfficerAndPreservesVisitAttribution() throws Exception {
+        MockHttpSession admin = session("manual-transfer-admin", "SUPER_ADMIN");
+        Office office = createOffice(admin, 207);
+        long visit = register(office, "Manual Transfer Visitor", "9000000207", "1234");
+        long outgoing = currentTenure(office.id());
+        var details = new MockMultipartFile("officer", "officer.json", "application/json",
+                json.writeValueAsBytes(java.util.Map.of("name", "New Incoming Officer", "expectedTenureId", outgoing,
+                        "mobile", "9000000234", "serviceCategory", "IPS")));
+        mvc.perform(multipart("/api/admin/offices/{id}/transfer/new-officer", office.id()).file(details).session(admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.handedOverVisits").value(1));
+        assertThat(jdbc.sql("SELECT officer_name_snapshot FROM visitors WHERE id = :id")
+                .param("id", visit).query(String.class).single()).isEqualTo(office.officer());
+        assertThat(jdbc.sql("""
+                SELECT o.name FROM officer_tenures t JOIN officers o ON o.id = t.officer_id
+                WHERE t.office_id = :id AND t.ends_on IS NULL
+                """).param("id", office.id()).query(String.class).single()).isEqualTo("New Incoming Officer");
     }
 
     @Test
@@ -421,7 +666,7 @@ class CentralizedOfficeTests {
     }
 
     private MockMultipartFile photo() {
-        return new MockMultipartFile("photo", "test.jpg", "image/jpeg", new byte[] {1, 2, 3});
+        return PhotoFixture.upload();
     }
 
     private Long profile(long visit) {

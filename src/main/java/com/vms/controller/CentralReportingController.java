@@ -71,7 +71,7 @@ public class CentralReportingController {
            .append(row("Approved", totals.approved())).append(row("Rejected", totals.rejected()))
            .append(row("Pending", totals.pending())).append(row("Currently inside", totals.inside()))
            .append(row("Checked in", totals.checkedIn())).append(row("Checked out", totals.checkedOut())).append(row("Today's exits", totals.todayExits()))
-           .append(row("Repeat visits", totals.repeatVisits()));
+           .append(row("Repeat visits", totals.repeatVisits())).append(row("Completed visits", totals.completed()));
         data.hourly().forEach(bucket -> csv.append(row("Visits at hour " + bucket.hour(), bucket.total())));
         data.purposes().forEach(purpose -> csv.append(row("Purpose: " + purpose.name(), purpose.total())));
         return download("visitor-report.csv", csv.toString());
@@ -80,7 +80,8 @@ public class CentralReportingController {
     private static Filters filters(Map<String,String> params) {
         try {
             return new Filters(id(params, "officeId"), params.getOrDefault("officeType", "ALL"),
-                    params.getOrDefault("tenure", "ALL"), date(params, "from"), date(params, "to"), null);
+                    params.getOrDefault("tenure", "ALL"), date(params, "from"), date(params, "to"), null, id(params, "unitId"),
+                    id(params, "divisionId"), Boolean.parseBoolean(params.getOrDefault("descendantsOnly", "false")));
         } catch (IllegalArgumentException | java.time.DateTimeException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid office or date");
         }

@@ -15,7 +15,21 @@ import org.springframework.web.servlet.HandlerMapping;
 @Component
 public class SessionAccessInterceptor implements HandlerInterceptor {
 
+    public static final String LOGIN_AUDIT_ID = "vms.loginAuditId";
     public static final String USER_ID = "vms.authenticatedUserId";
+    public static final String CREDENTIAL_VERSION = "vms.credentialVersion";
+
+    public static String credentialVersion(User user) {
+        String password = user.getPassword();
+        if (password == null) return "";
+        try {
+            byte[] fingerprint = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(password.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(fingerprint);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
+        }
+    }
     private final UserRepository users;
     private final boolean centralized;
 
@@ -29,7 +43,8 @@ public class SessionAccessInterceptor implements HandlerInterceptor {
         HttpSession session = request.getSession(false);
         Long id = session == null ? null : (Long) session.getAttribute(USER_ID);
         User user = id == null ? null : users.findById(id).orElse(null);
-        if (user == null || !Boolean.TRUE.equals(user.getActive())) {
+        if (user == null || !Boolean.TRUE.equals(user.getActive())
+                || (session.getAttribute(CREDENTIAL_VERSION) instanceof String version && !version.equals(credentialVersion(user)))) {
             if (session != null) {
                 session.invalidate();
             }

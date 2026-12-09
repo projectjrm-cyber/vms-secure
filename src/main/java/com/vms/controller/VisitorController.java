@@ -10,7 +10,8 @@ import com.vms.service.DailyVisitorCheckout;
 import com.vms.service.OfficeVisitorAccess;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.server.ResponseStatusException;
-import com.vms.service.WhatsAppService;
+import com.vms.service.VisitorRegistration;
+import com.vms.storage.VisitorAttachments;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,13 +46,12 @@ public class VisitorController {
     private OfficeVisitorAccess officeAccess;
 
     @Autowired
-    private WhatsAppService whatsAppService;
+    private VisitorRegistration registration;
 
-    @Value("${vms.links.public-base-url:http://localhost:8080}")
-    private String publicBaseUrl;
+    @Autowired
+    private VisitorAttachments attachments;
 
-
-    // ==========================================
+// ==========================================
     // NORMALIZE MOBILE NUMBER
     // ==========================================
 
@@ -97,10 +97,19 @@ public class VisitorController {
     // REGISTER VISITOR
     // ==========================================
 
+    @GetMapping("/entry/receipt/{key}")
+    public ResponseEntity<?> registrationReceipt(HttpServletRequest request, @PathVariable java.util.UUID key) {
+        return registration.receipt(request, key)
+                .map(result -> ResponseEntity.ok(Map.of("id", result.visitor().getId(),
+                        "notificationStatus", result.notificationStatus())))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @PostMapping("/entry")
     public ResponseEntity<?> registerVisitor(
             HttpServletRequest request,
 
+            @RequestParam(value = "registrationKey", required = false) java.util.UUID registrationKey,
             @RequestParam("fullName") String fullName,
             @RequestParam("mobileNumber") String mobileNumber,
             @RequestParam("policeStation") String policeStation,
@@ -112,7 +121,7 @@ public class VisitorController {
             @RequestParam(value = "idProof", required = false) MultipartFile idProof,
             @SessionAttribute(name = AuthController.STAFF_NAME_SESSION_ATTRIBUTE, required = false)
             String loggedBy) {
-        if (loggedBy == null || loggedBy.isBlank()) {
+        if (!officeAccess.enabled() && (loggedBy == null || loggedBy.isBlank())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Your session has expired. Sign in again before registering a visitor."));
         }
@@ -184,42 +193,7 @@ public class VisitorController {
             // VALIDATE UPLOADED FILES
             // --------------------------------------
 
-            if (photo == null || photo.isEmpty()) {
-                return ResponseEntity.badRequest()
-                        .body(Map.of("error", "Visitor photo is required"));
-            }
-
-            String photoType = photo.getContentType();
-            boolean hasIdProof = idProof != null && !idProof.isEmpty();
-            String idProofType = hasIdProof ? idProof.getContentType() : null;
-
-            if (photoType == null || !photoType.startsWith("image/")) {
-                return ResponseEntity.badRequest()
-                        .body(Map.of("error", "Please upload a valid visitor image"));
-            }
-
-            if (hasIdProof && (idProofType == null ||
-                    !(idProofType.startsWith("image/") ||
-                            idProofType.equalsIgnoreCase("application/pdf")))) {
-
-                return ResponseEntity.badRequest()
-                        .body(Map.of("error", "ID proof must be an image or PDF"));
-            }
-
-            // --------------------------------------
-            // CALCULATE VISIT HISTORY
-            // --------------------------------------
-
-            long priorVisits =
-                    officeAccess.enabled() ? 0 : visitorRepository.countByMobileNumber(cleanMobile);
-
-            int previousVisitCount = (int) priorVisits;
-
-            int currentVisitNumber = previousVisitCount + 1;
-
-            // --------------------------------------
-            // CREATE VISITOR
-            // --------------------------------------
+            var uploads = attachments.prepare(photo, idProof);
 
             Visitor visitor = new Visitor();
 
@@ -235,20 +209,10 @@ public class VisitorController {
             visitor.setIdProofLast4(cleanLast4);
 
             // --------------------------------------
-            // STORE FILES DIRECTLY IN POSTGRESQL
+            // VISITOR ATTACHMENTS ARE SAVED WITH REGISTRATION
             // --------------------------------------
 
-            visitor.setPhotoData(photo.getBytes());
-            visitor.setPhotoContentType(photoType);
-            if (hasIdProof) {
-                visitor.setIdProofData(idProof.getBytes());
-                visitor.setIdProofContentType(idProofType);
-            }
 
-            // No filesystem storage
-
-            visitor.setPhotoPath(null);
-            visitor.setIdProofPath(null);
 
             // --------------------------------------
             // VISIT DETAILS
@@ -260,57 +224,13 @@ public class VisitorController {
             visitor.setCheckInTime(checkIn);
             visitor.setVisitDate(checkIn.toLocalDate());
 
-            visitor.setPreviousVisitCount(previousVisitCount);
-            visitor.setCurrentVisitNumber(currentVisitNumber);
-            visitor.setTotalVisitCount(currentVisitNumber);
-
             // --------------------------------------
             // SAVE VISITOR
             // --------------------------------------
 
-            Visitor savedVisitor = officeAccess.enabled()
-                    ? officeAccess.register(request, visitor) : visitorRepository.save(visitor);
-
-            // --------------------------------------
-            // NOTIFY OFFICER AND PA THROUGH WHATSAPP
-            // --------------------------------------
-
-            Officer officer =
-                    officeAccess.enabled()
-                    ? officeAccess.currentNotificationOfficer(savedVisitor.getId()).flatMap(officerRepository::findById).orElse(null)
-                    : officerRepository.findByName(contactPerson.trim());
-
-            if (officer != null) {
-
-                Map<String, String> sids =
-                        whatsAppService.notifyOfficerAndPA(
-                                savedVisitor,
-                                officer,
-                                publicBaseUrl
-                        );
-
-                if (sids != null) {
-
-                    if (sids.containsKey("OFFICER")) {
-
-                        savedVisitor.setWhatsappMessageSid(
-                                sids.get("OFFICER")
-                        );
-                    }
-
-                    if (sids.containsKey("PA")) {
-
-                        savedVisitor.setPaWhatsappMessageSid(
-                                sids.get("PA")
-                        );
-                    }
-
-                    visitorRepository.save(savedVisitor);
-                }
-            }
-
-            return ResponseEntity.ok(savedVisitor);
-
+            var result = registration.save(request, visitor, registrationKey, uploads);
+            return ResponseEntity.ok().header("X-VMS-Notification-Status", result.notificationStatus())
+                    .body(result.visitor());
         } catch (ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode()).body(Map.of("error", e.getReason() == null ? "Access denied" : e.getReason()));
         } catch (IOException e) {
@@ -318,17 +238,17 @@ public class VisitorController {
             return ResponseEntity.internalServerError()
                     .body(Map.of(
                             "error",
-                            "File processing failed: " + e.getMessage()
+                            "Could not read the visitor photo."
                     ));
 
         } catch (Exception e) {
 
-            e.printStackTrace();
+            org.slf4j.LoggerFactory.getLogger(VisitorController.class).warn("Visitor registration failed ({})", e.getClass().getSimpleName());
 
             return ResponseEntity.internalServerError()
                     .body(Map.of(
                             "error",
-                            "Entry failed: " + e.getMessage()
+                            "Could not save the visitor entry. Try again."
                     ));
         }
     }
@@ -401,6 +321,7 @@ public class VisitorController {
 
                     payload.put("checkInTime", visitor.getCheckInTime());
                     payload.put("loggedBy", visitor.getLoggedBy());
+                    payload.put("passReference", "VMS-" + visitor.getId());
 
                     payload.put(
                             "previousVisitCount",
@@ -539,67 +460,30 @@ public class VisitorController {
 
 
     // ==========================================
-    // GET VISITOR PHOTO FROM POSTGRESQL
+    // GET VISITOR ATTACHMENTS
     // ==========================================
 
     @GetMapping("/photo/{id}")
-    public ResponseEntity<byte[]> getVisitorPhoto(
-            @PathVariable Long id, HttpServletRequest request) {
-
-        return officeAccess.find(request, id)
-                .<ResponseEntity<byte[]>>map(visitor -> {
-
-                    byte[] imageData = visitor.getPhotoData();
-
-                    if (imageData != null && imageData.length > 0) {
-
-                        MediaType contentType = resolveContentType(
-                                visitor.getPhotoContentType(),
-                                MediaType.IMAGE_JPEG
-                        );
-
-                        return ResponseEntity.ok()
-                                .contentType(contentType)
-                                .body(imageData);
-                    }
-
-                    return ResponseEntity.notFound().build();
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<byte[]> getVisitorPhoto(@PathVariable Long id, HttpServletRequest request) {
+        return attachment(request, id, false);
     }
-
-
-    // ==========================================
-    // GET ID PROOF FROM POSTGRESQL
-    // ==========================================
 
     @GetMapping("/id-proof/{id}")
-    public ResponseEntity<byte[]> getVisitorIdProof(
-            @PathVariable Long id, HttpServletRequest request) {
-
-        return officeAccess.find(request, id)
-                .<ResponseEntity<byte[]>>map(visitor -> {
-
-                    byte[] proofData = visitor.getIdProofData();
-
-                    if (proofData != null && proofData.length > 0) {
-
-                        MediaType contentType = resolveContentType(
-                                visitor.getIdProofContentType(),
-                                MediaType.APPLICATION_OCTET_STREAM
-                        );
-
-                        return ResponseEntity.ok()
-                                .contentType(contentType)
-                                .body(proofData);
-                    }
-
-                    return ResponseEntity.notFound().build();
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<byte[]> getVisitorProof(@PathVariable Long id, HttpServletRequest request) {
+        return attachment(request, id, true);
     }
 
-
+    private ResponseEntity<byte[]> attachment(HttpServletRequest request, long id, boolean proof) {
+        return officeAccess.find(request, id).flatMap(visit -> attachments.read(visit, proof)).map(file -> {
+            var response = ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
+                    .cacheControl(org.springframework.http.CacheControl.noStore())
+                    .header("X-Content-Type-Options", "nosniff");
+            if (proof || "application/pdf".equals(file.contentType())) {
+                response.header("Content-Disposition", "attachment");
+            }
+            return response.body(file.bytes());
+        }).orElseGet(() -> ResponseEntity.notFound().build());
+    }
     // ==========================================
     // CLEAR ALL VISITORS - ADMIN ONLY
     // ==========================================
@@ -614,24 +498,5 @@ public class VisitorController {
     // ==========================================
     // CONTENT TYPE HELPER
     // ==========================================
-
-    private MediaType resolveContentType(
-            String contentType,
-            MediaType fallback) {
-
-        try {
-
-            if (contentType != null && !contentType.isBlank()) {
-
-                return MediaType.parseMediaType(contentType);
-            }
-
-        } catch (Exception ignored) {
-
-            // Use fallback
-        }
-
-        return fallback;
-    }
 
 }

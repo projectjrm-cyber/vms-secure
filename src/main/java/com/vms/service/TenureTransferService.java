@@ -34,8 +34,7 @@ public class TenureTransferService {
     public List<Candidate> replacementCandidates() {
         return jdbc.sql("""
                 SELECT f.id, f.name FROM officers f
-                WHERE f.active AND NOT EXISTS (
-                    SELECT 1 FROM officer_tenures t WHERE t.officer_id = f.id AND t.ends_on IS NULL)
+                WHERE f.active
                 ORDER BY f.name, f.id
                 """).query(Candidate.class).list();
     }
@@ -80,10 +79,6 @@ public class TenureTransferService {
                 SELECT id FROM officers WHERE id = :id AND active FOR UPDATE
                 """).param("id", request.incomingOfficerId()).query(Long.class).optional().orElseThrow(() ->
                         new ResponseStatusException(HttpStatus.CONFLICT, "Incoming officer must be active"));
-        if (jdbc.sql("SELECT EXISTS(SELECT 1 FROM officer_tenures WHERE officer_id = :id AND ends_on IS NULL)")
-                .param("id", incoming).query(Boolean.class).single()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Incoming officer already holds a current tenure");
-        }
         LocalDate today = LocalDate.now(DailyVisitorCheckout.ZONE_ID);
         if (today.isBefore(current.startsOn())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Current tenure has not begun");
@@ -113,9 +108,15 @@ public class TenureTransferService {
                 .param("designation", current.designationId()).param("id", incoming).update();
 
         List<Long> revokedUsers = jdbc.sql("""
-                UPDATE users SET office_id = NULL, officer_id = NULL
-                WHERE office_id = :office AND officer_id = :officer RETURNING id
-                """).param("office", officeId).param("officer", current.officerId()).query(Long.class).list();
+                UPDATE office_memberships SET ends_on = greatest(starts_on, :today)
+                WHERE officer_tenure_id = :tenure AND ends_on IS NULL RETURNING user_id
+                """).param("today", today).param("tenure", current.id()).query(Long.class).list();
+        jdbc.sql("UPDATE users SET office_id = NULL, officer_id = NULL WHERE office_id = :office AND officer_id = :officer")
+                .param("office", officeId).param("officer", current.officerId()).update();
+        jdbc.sql("""
+                DELETE FROM organizational_permissions p WHERE p.office_id = :office AND p.user_id IN (
+                    SELECT user_id FROM office_memberships WHERE officer_tenure_id = :tenure)
+                """).param("office", officeId).param("tenure", current.id()).update();
         revokedUsers.forEach(userId -> audit(actor, officeId, "OUTGOING_OFFICER_ACCESS_REVOKED", "USER", userId));
 
         for (Long visit : unresolved) {

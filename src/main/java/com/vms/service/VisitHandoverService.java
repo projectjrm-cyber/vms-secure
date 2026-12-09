@@ -32,14 +32,14 @@ public class VisitHandoverService {
                   AND v.office_id = :office AND v.check_out_time IS NULL AND v.status IN ('PENDING', 'APPROVED')
                 ORDER BY v.check_in_time DESC, v.id DESC
                 """).param("office", scope.officeId()).param("tenure", scope.tenureId()).query(Entry.class).list();
-        return new Queue(isDecisionMaker(actor(request), scope), entries);
+        return new Queue(mayDecide(request, scope), entries);
     }
 
     @Transactional
     public void decide(HttpServletRequest request, Long id, String decision) {
         var scope = access.lockCurrentScope(request);
         Long actor = actor(request);
-        if (!isDecisionMaker(actor, scope)) {
+        if (!mayDecide(request, scope)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the assigned officer may decide");
         }
         if (!"APPROVED".equals(decision) && !"REJECTED".equals(decision)) {
@@ -80,12 +80,15 @@ public class VisitHandoverService {
         audit(actor(request), scope.officeId(), id, "HANDOVER_CHECKED_OUT");
     }
 
-    private boolean isDecisionMaker(Long actor, OfficeVisitorAccess.Scope scope) {
+    public boolean mayDecide(HttpServletRequest request, OfficeVisitorAccess.Scope scope) {
         return jdbc.sql("""
-                SELECT EXISTS (SELECT 1 FROM users WHERE id = :actor AND active
-                               AND office_id = :office AND officer_id = :officer)
-                """).param("actor", actor).param("office", scope.officeId())
-                .param("officer", scope.officerId()).query(Boolean.class).single();
+                SELECT EXISTS (SELECT 1 FROM office_memberships m JOIN users u ON u.id = m.user_id
+                               WHERE u.id = :actor AND u.active AND u.role = 'OFFICER'
+                                 AND m.office_id = :office AND m.officer_tenure_id = :tenure
+                                 AND m.starts_on <= CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date)
+                                 AND (m.ends_on IS NULL OR m.ends_on > CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date)))
+                """).param("actor", actor(request)).param("office", scope.officeId())
+                .param("tenure", scope.tenureId()).query(Boolean.class).single();
     }
 
     private Long actor(HttpServletRequest request) {

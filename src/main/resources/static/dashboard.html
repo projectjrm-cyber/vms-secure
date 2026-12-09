@@ -411,7 +411,15 @@
 
         <section id="centralFilters" class="panel p-5 mb-4" hidden>
           <form id="centralFilterForm" class="flex flex-wrap items-end gap-3">
+            <label class="text-sm font-semibold" hidden>Operating Office<select id="operationalOffice" class="cyber-input fld"></select></label>
+            <label class="text-sm font-semibold" hidden>Division<select name="divisionId" class="cyber-input fld"></select></label>
             <label id="centralOfficeFilter" class="text-sm font-semibold">Office / Officer<select name="office" class="cyber-input fld"></select></label>
+            <div data-subordinate-filters class="contents"></div>
+            <label class="text-sm font-semibold">Date range<select name="datePreset" class="cyber-input fld">
+                <option value="ALL">All Time</option><option value="TODAY">Today</option>
+                <option value="YESTERDAY">Yesterday</option><option value="WEEK">This Week</option>
+                <option value="MONTH">This Month</option><option value="CUSTOM">Custom Date Range</option>
+            </select></label>
             <label id="centralTenureFilter" class="text-sm font-semibold">Tenure<select name="tenure" class="cyber-input fld">
               <option value="ALL">All Tenures</option><option value="CURRENT">Current Incumbent</option><option value="PREVIOUS">Previous Incumbents</option>
             </select></label>
@@ -665,6 +673,7 @@
             <label>Visitor Name<input name="name" class="cyber-input fld"></label>
             <label>Officer<input name="officer" class="cyber-input fld"></label>
             <label>Police Station<input name="station" class="cyber-input fld"></label>
+            <label hidden>Division<select name="divisionId" class="cyber-input fld"></select></label>
             <label id="historyOfficeFilter">Office / Officer<select name="office" class="cyber-input fld"></select></label>
             <label>Tenure<select name="tenure" class="cyber-input fld"><option value="ALL">All Tenures</option><option value="CURRENT">Current Incumbent</option><option value="PREVIOUS">Previous Incumbents</option></select></label>
             <label>From<input name="from" type="date" class="cyber-input fld"></label>
@@ -692,29 +701,13 @@
         </section>
       </main>
       <main id="viewAuditLogs" class="hidden min-w-0 flex-1 p-6">
-        <h2 class="text-2xl font-bold text-[#0b1f55] mb-4" data-i18n="Audit Logs">Audit Logs</h2>
-        <section class="panel p-5 mb-4">
-          <h3 class="panel-title mb-3">Historical access grants</h3>
-          <form id="historyGrantForm" class="flex flex-wrap items-end gap-3">
-            <label>Staff account<select name="userId" class="cyber-input fld" required></select></label>
-            <label>Office<select name="officeId" class="cyber-input fld"></select></label>
-            <label>Permission<select name="permission" class="cyber-input fld">
-              <option value="CURRENT_HISTORY">Current incumbent history</option>
-              <option value="PREVIOUS_HISTORY">Previous incumbent history</option>
-              <option value="EXPORT_HISTORY">Export historical records</option>
-            </select></label>
-            <label>Department authorization reference<input name="authorizationReference" class="cyber-input fld" maxlength="255" required></label>
-            <label>Expires at (optional)<input name="expiresAt" type="datetime-local" class="cyber-input fld"></label>
-            <button type="submit" class="recent-checkout">Grant Access</button>
-          </form>
-          <p id="grantMessage" class="mt-3 text-sm text-slate-600" aria-live="polite"></p>
-          <ul id="grantHistory" class="mt-3 divide-y divide-slate-100"></ul>
-        </section>
+        <h2 id="auditHeading" class="text-2xl font-bold text-[#0b1f55] mb-4" data-i18n="Audit Logs">Audit Logs</h2>
+
         <section class="panel p-5">
           <div class="overflow-x-auto">
            <table class="w-full text-left min-w-[770px]">
             <thead class="bg-[#eef3fd] text-[11px] font-bold uppercase text-[#0b1f55]">
-              <tr><th class="p-3">Date / time</th><th class="p-3">Actor</th><th class="p-3">Action</th><th class="p-3">Office</th><th class="p-3">Affected record</th><th class="p-3">Authorization / Scope</th></tr>
+              <tr><th class="p-3">Username</th><th class="p-3">Officer</th><th class="p-3">Office</th><th class="p-3">Signed in</th><th class="p-3">Signed out</th><th class="p-3">Duration</th><th class="p-3">Visitors registered</th></tr>
             </thead>
             <tbody id="auditRows" class="divide-y divide-slate-100"></tbody>
            </table>
@@ -1061,6 +1054,8 @@
     // PAGE INITIALIZATION
     // --------------------------------------------------
 
+    let mayDecideVisits = false;
+
     window.addEventListener('load', async () => {
         const role = sessionStorage.getItem('userRole');
 
@@ -1075,6 +1070,7 @@
             refreshVisitorTable()
         ]);
 
+        recoverRegistration().catch(console.error);
         setInterval(refreshVisitorTable, 10000);
     });
 
@@ -1100,36 +1096,56 @@
     // LOAD OFFICERS
     // --------------------------------------------------
 
+    function officeUrl(path) {
+        const office = sessionStorage.getItem('vms-operating-office');
+        if (!office) return path;
+        return path + (path.includes('?') ? '&' : '?') + 'operatingOffice=' + encodeURIComponent(office);
+    }
+
+    function officeFetch(path, options) {
+        return fetch(officeUrl(path), options);
+    }
+
     async function loadOfficeContext() {
         try {
-            const response = await fetch('/api/offices/current');
-            if (response.status === 404) return;
+            const available = await fetch('/api/offices/operational');
+            if (available.ok) {
+                const offices = await available.json();
+                const selector = document.getElementById('operationalOffice');
+                const selected = sessionStorage.getItem('vms-operating-office');
+                if (!offices.some(office => String(office.officeId) === selected)) {
+                    sessionStorage.removeItem('vms-operating-office');
+                }
+                selector.replaceChildren(...offices.map(office => new Option(office.officeName, office.officeId)));
+                if (selected && offices.some(office => String(office.officeId) === selected)) selector.value = selected;
+                if (offices.length) sessionStorage.setItem('vms-operating-office', selector.value);
+                selector.closest('label').hidden = offices.length < 2;
+                selector.onchange = () => {
+                    sessionStorage.setItem('vms-operating-office', selector.value);
+                    location.reload();
+                };
+            }
+            const response = await officeFetch('/api/offices/current');
+            if (response.status === 404) {
+                mayDecideVisits = ['ADMIN', 'SUPER_ADMIN'].includes(sessionStorage.getItem('userRole'));
+                return;
+            }
             if (response.status === 401) {
                 window.location.href = '/login.html';
                 return;
             }
             if (!response.ok) {
                 if (response.status === 403) {
-                    document.querySelector('.masthead-profile').classList.add('invisible');
+                    const banner = await officeFetch('/api/offices/banner');
+                    if (banner.ok) renderOfficerBanner(await banner.json(), '/api/offices/banner/portrait');
+                    else document.querySelector('.masthead-profile').classList.add('invisible');
                     document.getElementById('vPoliceStation').options.length = 1;
                 }
                 return;
             }
-            const {scope, stations} = await response.json();
-            const profile = document.querySelector('.masthead-profile');
-            const name = profile.querySelector('.masthead-profile-name');
-            const [designation, office] = profile.querySelector('.masthead-profile-role').children;
-            [name, designation, office].forEach(element => delete element.dataset.i18n);
-            name.textContent = [scope.officerName, scope.serviceCategory].filter(Boolean).join(' ');
-            designation.textContent = scope.designation;
-            office.textContent = scope.officeName;
-
-            const portrait = profile.querySelector('.masthead-portrait');
-            portrait.setAttribute('aria-label', scope.officerName);
-            portrait.style.background = scope.portraitAvailable
-                ? 'url("/api/offices/current/portrait") center / cover no-repeat'
-                : 'none';
-
+            const {scope, stations, mayDecide} = await response.json();
+            mayDecideVisits = mayDecide;
+            renderOfficerBanner(scope, officeUrl('/api/offices/current/portrait'));
             const stationDropdown = document.getElementById('vPoliceStation');
             stationDropdown.options.length = 1;
             stations.forEach(station => {
@@ -1140,15 +1156,35 @@
             });
             applyDashboardLanguage(stationDropdown);
         } catch (error) {
-            console.error('Office context could not be loaded', error);
+            console.error('Could not load office context', error);
         }
+    }
+
+    function renderOfficerBanner(scope, portraitUrl) {
+            const profile = document.querySelector('.masthead-profile');
+            const name = profile.querySelector('.masthead-profile-name');
+            const [designation, office] = profile.querySelector('.masthead-profile-role').children;
+            [name, designation, office].forEach(element => delete element.dataset.i18n);
+            name.textContent = [scope.officerName, scope.serviceCategory].filter(Boolean).join(' ');
+            designation.textContent = scope.designation;
+            office.textContent = [scope.officeName, scope.division].filter(Boolean).join(' / ');
+            if (scope.reportingAuthority) office.title = 'Reports to ' + scope.reportingAuthority;
+
+            const portrait = profile.querySelector('.masthead-portrait');
+            portrait.setAttribute('aria-label', scope.portraitAvailable ? scope.officerName : 'Default Commissioner portrait');
+            if (scope.portraitAvailable) {
+                portrait.style.background = 'url("' + portraitUrl + '") center / cover no-repeat';
+            } else {
+                portrait.style.removeProperty('background');
+            }
+
     }
 
     async function loadOfficerDropdown() {
         const dropdown = document.getElementById('vOfficer');
 
         try {
-            const res = await fetch('/api/officers/list');
+            const res = await officeFetch('/api/officers/list');
 
             if (!res.ok) {
                 throw new Error('Could not load officers');
@@ -1209,7 +1245,7 @@
             try {
                 const url = `/api/visitors/history?mobileNumber=${encodeURIComponent(mobile)}`;
 
-                const res = await fetch(url);
+                const res = await officeFetch(url);
 
                 if (document.getElementById('vPhone').value.trim() !== mobile) return;
                 if (res.status === 409) {
@@ -1283,7 +1319,7 @@
         try {
             const url = `/api/visitors/history?mobileNumber=${encodeURIComponent(mobileNumber)}`;
 
-            const res = await fetch(url);
+            const res = await officeFetch(url);
 
             if (!res.ok) {
                 throw new Error('History request failed');
@@ -1482,7 +1518,7 @@
         photoImg.hidden = true;
         photoImg.removeAttribute('src');
         try {
-            const res = await fetch(`/api/visitors/${id}`);
+            const res = await officeFetch(`/api/visitors/${id}`);
 
             if (!res.ok) {
                 throw new Error('Visitor details not found');
@@ -1537,7 +1573,7 @@
             document.getElementById('printStatusEnglish').textContent = english;
             document.getElementById('printStatusKannada').textContent = kannada;
 
-            photoImg.src = `/api/visitors/photo/${id}`;
+            photoImg.src = officeUrl(`/api/visitors/photo/${id}`);
             photoImg.hidden = !(await Promise.race([
                 photoImg.decode().then(() => true, () => false),
                 new Promise(resolve => setTimeout(() => resolve(false), 2500))
@@ -1576,7 +1612,7 @@
         if (!result.isConfirmed) return;
 
         try {
-            const res = await fetch(`/api/visitors/checkout/${id}`, {
+            const res = await officeFetch(`/api/visitors/checkout/${id}`, {
                 method: 'PUT'
             });
 
@@ -1618,7 +1654,7 @@
                 if (!document.getElementById('viewDashboard').classList.contains('hidden')) await refreshCentralDashboard();
                 if (centralReporting.options.superAdmin || document.getElementById('viewHistory').classList.contains('hidden')) return;
             }
-            const res = await fetch('/api/visitors');
+            const res = await officeFetch('/api/visitors');
 
             if (!res.ok) {
                 throw new Error('Could not load visitor records');
@@ -1680,8 +1716,8 @@
                         'bg-slate-100 text-slate-500 border-slate-300';
                 }
 
-                const photoUrl = `/api/visitors/photo/${visitorId}`;
-                const idProofUrl = `/api/visitors/id-proof/${visitorId}`;
+                const photoUrl = officeUrl(`/api/visitors/photo/${visitorId}`);
+                const idProofUrl = officeUrl(`/api/visitors/id-proof/${visitorId}`);
 
                 const isActive = canCheckOut(v);
 
@@ -1791,6 +1827,10 @@
                                     <span data-i18n="Print Pass">Print Pass</span>
                                 </button>
 
+                                ${mayDecideVisits && isActive && v.status === 'PENDING' ? `
+                                    <button type="button" class="recent-checkout" onclick="decideVisitor(${Number(visitorId)}, 'APPROVED')">Approve</button>
+                                    <button type="button" class="recent-checkout" onclick="decideVisitor(${Number(visitorId)}, 'REJECTED')">Reject</button>
+                                ` : ''}
                                 ${isActive ? `
                                     <button
                                         type="button"
@@ -1858,7 +1898,92 @@
     // SUBMIT VISITOR
     // --------------------------------------------------
 
+    function registrationStorageKey() {
+        const user = sessionStorage.getItem('userId');
+        const office = sessionStorage.getItem('vms-operating-office') || 'legacy';
+        return `vms-registration:${user}:${office}`;
+    }
+
+    function registrationMessage(status) {
+        const prefix = 'Visitor registered successfully. Visitor pass is ready to print.';
+        const details = {
+            QUEUED: 'WhatsApp notification queued.',
+            NO_RECIPIENT: 'No verified WhatsApp recipient is configured.',
+            FAILED: 'WhatsApp notification failed.',
+            FAILED_CONFIGURATION: 'WhatsApp credentials or templates are unavailable.',
+            SUBMITTED: 'WhatsApp provider accepted the notification. Delivery is unconfirmed.',
+            DELIVERED: 'WhatsApp notification delivered.',
+            UNKNOWN: 'WhatsApp delivery could not be confirmed.',
+            MIXED: 'WhatsApp recipients have different delivery outcomes.',
+            SKIPPED_ROUTE: 'WhatsApp notification skipped because the recipient assignment changed.',
+            SKIPPED_VISIT: 'WhatsApp notification skipped because the visit was processed.',
+            SKIPPED_PROVIDER: 'WhatsApp retry skipped because the provider changed.'
+        };
+        return details[status] ? `${prefix} ${details[status]}` : prefix;
+    }
+
+    async function showRegistration(id, status, key) {
+        let timer;
+        const result = await Swal.fire({
+            title: 'Success',
+            text: registrationMessage(status),
+            icon: 'success',
+            confirmButtonText: 'Print Pass',
+            showCancelButton: true,
+            cancelButtonText: 'Close',
+            didOpen: popup => {
+                if (!['QUEUED', 'SUBMITTED'].includes(status)) return;
+                const refresh = async () => {
+                    try {
+                        const response = await officeFetch('/api/visitors/entry/receipt/' + encodeURIComponent(key));
+                        if (!response.ok || Swal.getPopup() !== popup) return;
+                        const receipt = await response.json();
+                        if (Swal.getPopup() === popup) Swal.update({text: registrationMessage(receipt.notificationStatus)});
+                        if (!['QUEUED', 'SUBMITTED'].includes(receipt.notificationStatus)) clearInterval(timer);
+                    } catch {
+                        // Keep the last known status available while the connection recovers.
+                    }
+                };
+                timer = setInterval(refresh, 3000);
+            },
+            willClose: () => clearInterval(timer)
+        });
+        if (result.isConfirmed) await printPass(id);
+    }
+
+    async function recoverRegistration() {
+        const storageKey = registrationStorageKey();
+        const key = sessionStorage.getItem(storageKey);
+        if (!key) return;
+        const response = await officeFetch('/api/visitors/entry/receipt/' + encodeURIComponent(key));
+        if (!response.ok) return;
+        const saved = await response.json();
+        await showRegistration(saved.id, saved.notificationStatus, key);
+        if (sessionStorage.getItem(storageKey) === key) sessionStorage.removeItem(storageKey);
+        return true;
+    }
+
+    async function decideVisitor(id, status) {
+        const choice = await Swal.fire({
+            title: status === 'APPROVED' ? 'Approve visitor?' : 'Reject visitor?',
+            showCancelButton: true
+        });
+        if (!choice.isConfirmed) return;
+        try {
+            const response = await officeFetch(`/api/visitors/${id}/decision`, {
+                method: 'PUT',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({status})
+            });
+            if (!response.ok) throw new Error(await readError(response));
+            await refreshVisitorTable();
+        } catch (error) {
+            await Swal.fire('Error', error.message || 'Could not update visitor.', 'error');
+        }
+    }
+
     async function submitVisitor() {
+        if (document.getElementById('submitBtn').disabled) return;
         clearValidationErrors();
 
         const fullName =
@@ -1957,7 +2082,12 @@
         submitBtn.classList.add('opacity-60', 'cursor-not-allowed');
 
         try {
-            const res = await fetch('/api/visitors/entry', {
+            const storageKey = registrationStorageKey();
+            const key = sessionStorage.getItem(storageKey) || crypto.randomUUID();
+            sessionStorage.setItem(storageKey, key);
+            formData.append('registrationKey', key);
+
+            const res = await officeFetch('/api/visitors/entry', {
                 method: 'POST',
                 body: formData
             });
@@ -1965,17 +2095,9 @@
             if (res.ok) {
                 const saved = await res.json();
 
-                const visitOrdinal =
-                    formatOrdinal(saved.currentVisitNumber || 1);
-
                 stopFaceCamera();
-
-                await Swal.fire(
-                    'Success',
-                    `Entry saved (${visitOrdinal} Visit).`,
-                    'success'
-                );
-
+                await showRegistration(saved.id, res.headers.get('X-VMS-Notification-Status'), key);
+                if (sessionStorage.getItem(storageKey) === key) sessionStorage.removeItem(storageKey);
                 document.getElementById('visitorForm').reset();
 
                 faceBlob = null;
@@ -1994,6 +2116,7 @@
                 await refreshVisitorTable();
 
             } else {
+                if (res.status === 409 && await recoverRegistration()) return;
                 const errorMessage = await readError(res);
 
                 Swal.fire(
@@ -2043,11 +2166,11 @@
         document.getElementById('viewDashboard').classList.toggle('hidden', name !== 'dashboard');
         document.getElementById('viewHistory').classList.toggle('hidden', name !== 'history');
         document.getElementById('viewCentralHistory').classList.toggle('hidden', name !== 'centralHistory' || !centralReporting.options?.mayReadHistory);
-        document.getElementById('viewAuditLogs').classList.toggle('hidden', name !== 'auditLogs' || !centralReporting.options?.superAdmin);
+        document.getElementById('viewAuditLogs').classList.toggle('hidden', name !== 'auditLogs' || !(centralReporting.options?.superAdmin || centralReporting.options?.mayReadOfficeActivity));
         if (name === 'history' && centralReporting.enabled) refreshVisitorTable();
-        if (name === 'auditLogs' && centralReporting.options?.superAdmin) {
+        if (name === 'auditLogs' && (centralReporting.options?.superAdmin || centralReporting.options?.mayReadOfficeActivity)) {
             loadAuditPage(0);
-            loadGrantUsers();
+
         }
         if (name === 'dashboard' && centralReporting.enabled) refreshCentralDashboard().catch(console.error);
 
@@ -2066,7 +2189,7 @@
                 title: uiText('Reports'), text: 'Export a summary using the current dashboard filters.',
                 showCancelButton: true, confirmButtonText: 'Export CSV', confirmButtonColor: '#0f2a6b'
             }).then(result => {
-                if (result.isConfirmed) window.location.href = '/api/reporting/report.csv?' + dashboardReportParams();
+                if (result.isConfirmed) window.location.href = officeUrl('/api/reporting/report.csv?' + dashboardReportParams());
             });
             return;
         }
@@ -2284,7 +2407,7 @@
                     <td class="py-2.5 px-3 text-center whitespace-nowrap">${v.checkOutTime ? formatTime(v.checkOutTime) : '—'}</td>
                     <td class="py-2.5 px-3 text-center">${pill}</td>
                     <td class="py-2.5 px-3 text-center">
-                        ${(v.id || v.visitorId) && canCheckOut(v) ? `
+                        ${(v.id || v.visitorId) && v.mayCheckout !== false && canCheckOut(v) ? `
                             <button type="button" class="recent-checkout" onclick="checkOutVisitor(${Number(v.id || v.visitorId)})"
                                     data-i18n="Check Out">Check Out</button>` : '—'}
                     </td>
@@ -2295,6 +2418,6 @@
 </script>
 
 <script src="/office-handovers.js"></script>
-<script src="/central-reporting.js"></script>
+<script src="/central-reporting.js?v=scoped-office-activity"></script>
 </body>
 </html>

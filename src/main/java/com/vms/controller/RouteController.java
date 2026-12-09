@@ -13,7 +13,7 @@ public class RouteController {
     }
 
     // 2. Mapping for the Operational Dashboard (Visitors)
-    @GetMapping({"/dashboard", "/centralized-visitor-history", "/audit-logs"})
+    @GetMapping({"/dashboard", "/centralized-visitor-history", "/audit-logs", "/office-activity"})
     public String showDashboard() {
         return "forward:/dashboard.html";
     }

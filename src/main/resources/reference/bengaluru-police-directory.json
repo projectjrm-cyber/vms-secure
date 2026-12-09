@@ -1,0 +1,704 @@
+{
+  "source": "Bengaluru City Police Senior Officers Directory and supplied organizational chart",
+  "sourceUpdatedOn": "2026-12-04",
+  "organization": "Bengaluru City Police",
+  "verificationStatus": "SUPPLIED_SNAPSHOT",
+  "commonOfficePhone": "23061100",
+  "designations": [
+    "Chief Commissioner of Police, Bengaluru City",
+    "Additional Commissioner of Police, Intelligence",
+    "DCP VVIP",
+    "DCP Intelligence",
+    "DCP Vidhana Soudha Security",
+    "Commissioner of Police, Anti Rowdy Squad",
+    "DCP Anti Rowdy Squad 1",
+    "DCP Anti Rowdy Squad 2",
+    "Joint Commissioner of Police, Admin",
+    "DCP Administration (I/C)",
+    "DCP Command Centre",
+    "DCP Control Room",
+    "Commissioner of Police, Central",
+    "DCP Central",
+    "DCP Indiranagar",
+    "DCP Gandhinagar",
+    "DCP Traffic Central",
+    "DCP HQ & Crimes – Central",
+    "DCP CAR Central (HQ)",
+    "Commissioner of Police, East",
+    "DCP East",
+    "DCP Whitefield",
+    "DCP Traffic East",
+    "DCP CAR East",
+    "DCP HQ & Crimes – East",
+    "Commissioner of Police, West",
+    "DCP West",
+    "DCP Kengeri",
+    "DCP Peenya",
+    "DCP Traffic West",
+    "DCP CAR West",
+    "DCP HQ & Crimes – West",
+    "Commissioner of Police, North",
+    "DCP North",
+    "DCP North East",
+    "DCP Yeshwanthapura",
+    "DCP Traffic North",
+    "DCP CAR North",
+    "DCP HQ & Crimes – North",
+    "Commissioner of Police, South",
+    "DCP South",
+    "DCP South East",
+    "DCP Electronic City",
+    "DCP Traffic South",
+    "DCP CAR South",
+    "DCP HQ & Crimes – South",
+    "Commissioner of Police, Traffic",
+    "TMC",
+    "TTRSI",
+    "DCP Crime-I",
+    "DCP Crime-II"
+  ],
+  "units": [
+    {
+      "referenceId": "BCP-CHIEF-COMMISSIONER",
+      "officeName": "Chief Commissioner of Police, Bengaluru City",
+      "designation": "Chief Commissioner of Police, Bengaluru City",
+      "division": null,
+      "parentReferenceId": null,
+      "officer": {
+        "fullName": "R. Hithendra",
+        "service": "IPS",
+        "officePhone": "22260222",
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-INT",
+      "officeName": "Additional CP Intelligence",
+      "designation": "Additional Commissioner of Police, Intelligence",
+      "division": "Intelligence",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Raman Gupta",
+        "service": "IPS",
+        "officePhone": "22942254",
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-INT-VVIP",
+      "officeName": "DCP VVIP",
+      "designation": "DCP VVIP",
+      "division": "Intelligence",
+      "parentReferenceId": "BCP-INT",
+      "officer": {
+        "fullName": "Dr. Ram L Arasiddi",
+        "service": "IPS",
+        "officePhone": "22942911",
+        "mobile": "9480801022",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-INT-INTELLIGENCE",
+      "officeName": "DCP Intelligence",
+      "designation": "DCP Intelligence",
+      "division": "Intelligence",
+      "parentReferenceId": "BCP-INT",
+      "officer": {
+        "fullName": "Dr. Ram L Arasiddi",
+        "service": "IPS",
+        "officePhone": "22200920",
+        "mobile": "9480801032",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-INT-VIDHANA-SOUDHA-SECURITY",
+      "officeName": "DCP Vidhana Soudha Security",
+      "designation": "DCP Vidhana Soudha Security",
+      "division": "Intelligence",
+      "parentReferenceId": "BCP-INT",
+      "officer": {
+        "fullName": "Yogesha M",
+        "service": "KSPS",
+        "officePhone": "22353128",
+        "mobile": "9480801109",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-ARS",
+      "officeName": "CoP Anti Rowdy Squad",
+      "designation": "Commissioner of Police, Anti Rowdy Squad",
+      "division": "Anti Rowdy Squad",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Hemant M. Nimbalkar",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-ARS-ANTI-ROWDY-SQUAD-1",
+      "officeName": "DCP Anti Rowdy Squad 1",
+      "designation": "DCP Anti Rowdy Squad 1",
+      "division": "Anti Rowdy Squad",
+      "parentReferenceId": "BCP-ARS",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-ARS-ANTI-ROWDY-SQUAD-2",
+      "officeName": "DCP Anti Rowdy Squad 2",
+      "designation": "DCP Anti Rowdy Squad 2",
+      "division": "Anti Rowdy Squad",
+      "parentReferenceId": "BCP-ARS",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-ADMIN",
+      "officeName": "Additional CP Admin",
+      "designation": "Joint Commissioner of Police, Admin",
+      "division": "Admin",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Vamsi Krishna",
+        "service": "IPS",
+        "officePhone": "22268374",
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-ADMIN-ADMINISTRATION",
+      "officeName": "DCP Administration",
+      "designation": "DCP Administration (I/C)",
+      "division": "Admin",
+      "parentReferenceId": "BCP-ADMIN",
+      "officer": {
+        "fullName": "Dr. Ram L Arasiddi",
+        "service": "IPS",
+        "officePhone": "22942358",
+        "mobile": "9480801015",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-ADMIN-CCC-COMMAND-CENTRE",
+      "officeName": "DCP CCC / Command Centre",
+      "designation": "DCP Command Centre",
+      "division": "Admin",
+      "parentReferenceId": "BCP-ADMIN",
+      "officer": {
+        "fullName": "Kshama Mishra",
+        "service": "IPS",
+        "officePhone": "22202593",
+        "mobile": "9480801092",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-ADMIN-CONTROL-ROOM",
+      "officeName": "DCP Control Room",
+      "designation": "DCP Control Room",
+      "division": "Admin",
+      "parentReferenceId": "BCP-ADMIN",
+      "officer": {
+        "fullName": "Mohamed Ismail",
+        "service": "KSPS",
+        "officePhone": "22200914",
+        "mobile": "9480801004",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-CENTRAL",
+      "officeName": "CoP Central",
+      "designation": "Commissioner of Police, Central",
+      "division": "Central",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Labhu Ram",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-CENTRAL-CENTRAL",
+      "officeName": "DCP Central",
+      "designation": "DCP Central",
+      "division": "Central",
+      "parentReferenceId": "BCP-CENTRAL",
+      "officer": {
+        "fullName": "Akshay M Hakay",
+        "service": "IPS",
+        "officePhone": "22200907",
+        "mobile": "9480801101",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-CENTRAL-INDIRANAGAR",
+      "officeName": "DCP Indiranagar",
+      "designation": "DCP Indiranagar",
+      "division": "Central",
+      "parentReferenceId": "BCP-CENTRAL",
+      "officer": {
+        "fullName": "Channabasavanna S L",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-CENTRAL-GANDHINAGAR",
+      "officeName": "DCP Gandhinagar",
+      "designation": "DCP Gandhinagar",
+      "division": "Central",
+      "parentReferenceId": "BCP-CENTRAL",
+      "officer": {
+        "fullName": "Lakshmi Ganesh",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-CENTRAL-TRAFFIC-CENTRAL",
+      "officeName": "DCP Traffic Central",
+      "designation": "DCP Traffic Central",
+      "division": "Central",
+      "parentReferenceId": "BCP-CENTRAL",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-CENTRAL-HQ-CRIMES-CENTRAL",
+      "officeName": "DCP HQ & Crimes – Central",
+      "designation": "DCP HQ & Crimes – Central",
+      "division": "Central",
+      "parentReferenceId": "BCP-CENTRAL",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-CENTRAL-CAR-CENTRAL-HQ",
+      "officeName": "DCP CAR Central (HQ)",
+      "designation": "DCP CAR Central (HQ)",
+      "division": "Central",
+      "parentReferenceId": "BCP-CENTRAL",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-EAST",
+      "officeName": "CoP East",
+      "designation": "Commissioner of Police, East",
+      "division": "East",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "P. S. Harsha",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-EAST-EAST",
+      "officeName": "DCP East",
+      "designation": "DCP East",
+      "division": "East",
+      "parentReferenceId": "BCP-EAST",
+      "officer": {
+        "fullName": "Geetha M S",
+        "service": "IPS",
+        "officePhone": "22200907",
+        "mobile": "9480801101",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-EAST-WHITEFIELD",
+      "officeName": "DCP Whitefield",
+      "designation": "DCP Whitefield",
+      "division": "East",
+      "parentReferenceId": "BCP-EAST",
+      "officer": {
+        "fullName": "Shrihari Babu B L",
+        "service": "IPS",
+        "officePhone": "08022942852",
+        "mobile": "9480801084",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-EAST-TRAFFIC-EAST",
+      "officeName": "DCP Traffic East",
+      "designation": "DCP Traffic East",
+      "division": "East",
+      "parentReferenceId": "BCP-EAST",
+      "officer": {
+        "fullName": "Dr. Anoop A Shetty",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": "94808018101",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-EAST-CAR-EAST",
+      "officeName": "DCP CAR East",
+      "designation": "DCP CAR East",
+      "division": "East",
+      "parentReferenceId": "BCP-EAST",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-EAST-HQ-CRIMES-EAST",
+      "officeName": "DCP HQ & Crimes – East",
+      "designation": "DCP HQ & Crimes – East",
+      "division": "East",
+      "parentReferenceId": "BCP-EAST",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-WEST",
+      "officeName": "CoP West",
+      "designation": "Commissioner of Police, West",
+      "division": "West",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Vikas Kumar Vikas",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-WEST-WEST",
+      "officeName": "DCP West",
+      "designation": "DCP West",
+      "division": "West",
+      "parentReferenceId": "BCP-WEST",
+      "officer": {
+        "fullName": "Dr. Soumyalata S K",
+        "service": "IPS",
+        "officePhone": "08022942356",
+        "mobile": "9480801020",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-WEST-KENGERI-SW",
+      "officeName": "DCP Kengeri (SW)",
+      "designation": "DCP Kengeri",
+      "division": "West",
+      "parentReferenceId": "BCP-WEST",
+      "officer": {
+        "fullName": "Yathish N",
+        "service": "IPS",
+        "officePhone": "08022943200",
+        "mobile": "9480801005",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-WEST-PEENYA",
+      "officeName": "DCP Peenya",
+      "designation": "DCP Peenya",
+      "division": "West",
+      "parentReferenceId": "BCP-WEST",
+      "officer": {
+        "fullName": "Ashok K V",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-WEST-TRAFFIC-WEST",
+      "officeName": "DCP Traffic West",
+      "designation": "DCP Traffic West",
+      "division": "West",
+      "parentReferenceId": "BCP-WEST",
+      "officer": {
+        "fullName": "P V Sneha",
+        "service": "IPS",
+        "officePhone": "22942318",
+        "mobile": "9480801901",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-WEST-CAR-WEST",
+      "officeName": "DCP CAR West",
+      "designation": "DCP CAR West",
+      "division": "West",
+      "parentReferenceId": "BCP-WEST",
+      "officer": {
+        "fullName": "Manjunath Shukla",
+        "service": "KSPS",
+        "officePhone": "08022942964",
+        "mobile": "9480806022",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-WEST-HQ-CRIMES-WEST",
+      "officeName": "DCP HQ & Crimes – West",
+      "designation": "DCP HQ & Crimes – West",
+      "division": "West",
+      "parentReferenceId": "BCP-WEST",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-NORTH",
+      "officeName": "CoP North",
+      "designation": "Commissioner of Police, North",
+      "division": "North",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Dr. M. B. Boralingaiah",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-NORTH-NORTH",
+      "officeName": "DCP North",
+      "designation": "DCP North",
+      "division": "North",
+      "parentReferenceId": "BCP-NORTH",
+      "officer": {
+        "fullName": "Vikram Amathe",
+        "service": "IPS",
+        "officePhone": "22942299",
+        "mobile": "9480801301",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-NORTH-NORTH-EAST",
+      "officeName": "DCP North East",
+      "designation": "DCP North East",
+      "division": "North",
+      "parentReferenceId": "BCP-NORTH",
+      "officer": {
+        "fullName": "G K Mithun Kumar",
+        "service": "IPS",
+        "officePhone": "9480801064",
+        "mobile": "23632002",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-NORTH-YESHWANTHAPURA",
+      "officeName": "DCP Yeshwanthapura",
+      "designation": "DCP Yeshwanthapura",
+      "division": "North",
+      "parentReferenceId": "BCP-NORTH",
+      "officer": {
+        "fullName": "D L Nagesh",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-NORTH-TRAFFIC-NORTH",
+      "officeName": "DCP Traffic North",
+      "designation": "DCP Traffic North",
+      "division": "North",
+      "parentReferenceId": "BCP-NORTH",
+      "officer": {
+        "fullName": "Jayaprakash",
+        "service": "IPS",
+        "officePhone": "22942411",
+        "mobile": "9480801133",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-NORTH-CAR-NORTH",
+      "officeName": "DCP CAR North",
+      "designation": "DCP CAR North",
+      "division": "North",
+      "parentReferenceId": "BCP-NORTH",
+      "officer": {
+        "fullName": "Channaveerappa B Hadapad",
+        "service": "KSPS",
+        "officePhone": "29736959",
+        "mobile": "9480801018",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-NORTH-HQ-CRIMES-NORTH",
+      "officeName": "DCP HQ & Crimes – North",
+      "designation": "DCP HQ & Crimes – North",
+      "division": "North",
+      "parentReferenceId": "BCP-NORTH",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-SOUTH",
+      "officeName": "CoP South",
+      "designation": "Commissioner of Police, South",
+      "division": "South",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Vamsi Krishna",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-SOUTH-SOUTH",
+      "officeName": "DCP South",
+      "designation": "DCP South",
+      "division": "South",
+      "parentReferenceId": "BCP-SOUTH",
+      "officer": {
+        "fullName": "Dr. Kona Vamsi Krishna",
+        "service": "IPS",
+        "officePhone": "22200907",
+        "mobile": "9480801101",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-SOUTH-SOUTH-EAST",
+      "officeName": "DCP South East",
+      "designation": "DCP South East",
+      "division": "South",
+      "parentReferenceId": "BCP-SOUTH",
+      "officer": {
+        "fullName": "Mohammad Sujeetha M S",
+        "service": "IPS",
+        "officePhone": "22943465",
+        "mobile": "9480801601",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-SOUTH-ELECTRONIC-CITY",
+      "officeName": "DCP Electronic City",
+      "designation": "DCP Electronic City",
+      "division": "South",
+      "parentReferenceId": "BCP-SOUTH",
+      "officer": {
+        "fullName": "Narayana M",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": "9480801008",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-SOUTH-TRAFFIC-SOUTH",
+      "officeName": "DCP Traffic South",
+      "designation": "DCP Traffic South",
+      "division": "South",
+      "parentReferenceId": "BCP-SOUTH",
+      "officer": {
+        "fullName": "Gopal M Byakod",
+        "service": "IPS",
+        "officePhone": "08022943561",
+        "mobile": "9480800820",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-SOUTH-CAR-SOUTH",
+      "officeName": "DCP CAR South",
+      "designation": "DCP CAR South",
+      "division": "South",
+      "parentReferenceId": "BCP-SOUTH",
+      "officer": {
+        "fullName": "Gopala Reddy V C",
+        "service": "KSPS",
+        "officePhone": "22942370",
+        "mobile": "9480801019",
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-SOUTH-HQ-CRIMES-SOUTH",
+      "officeName": "DCP HQ & Crimes – South",
+      "designation": "DCP HQ & Crimes – South",
+      "division": "South",
+      "parentReferenceId": "BCP-SOUTH",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-TRAFFIC",
+      "officeName": "CoP Traffic",
+      "designation": "Commissioner of Police, Traffic",
+      "division": "Traffic",
+      "parentReferenceId": "BCP-CHIEF-COMMISSIONER",
+      "officer": {
+        "fullName": "Hemant M. Nimbalkar",
+        "service": "IPS",
+        "officePhone": null,
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-TRAFFIC-TMC",
+      "officeName": "TMC",
+      "designation": "TMC",
+      "division": "Traffic",
+      "parentReferenceId": "BCP-TRAFFIC",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-TRAFFIC-TTRSI",
+      "officeName": "TTRSI",
+      "designation": "TTRSI",
+      "division": "Traffic",
+      "parentReferenceId": "BCP-TRAFFIC",
+      "officer": null
+    },
+    {
+      "referenceId": "BCP-CRIME-I",
+      "officeName": "DCP Crime-I",
+      "designation": "DCP Crime-I",
+      "division": "Special Units",
+      "parentReferenceId": null,
+      "officer": {
+        "fullName": "R Srinivas Gowda",
+        "service": "IPS",
+        "officePhone": "22200912",
+        "mobile": null,
+        "photoPath": null
+      }
+    },
+    {
+      "referenceId": "BCP-CRIME-II",
+      "officeName": "DCP Crime-II",
+      "designation": "DCP Crime-II",
+      "division": "Special Units",
+      "parentReferenceId": null,
+      "officer": {
+        "fullName": "Raja Imam Kasim P",
+        "service": "KSPS",
+        "officePhone": "22942374",
+        "mobile": null,
+        "photoPath": null
+      }
+    }
+  ]
+}

@@ -20,6 +20,7 @@ public interface VisitorRepository extends JpaRepository<Visitor, Long> {
     /**
      * Find the exact visitor tied to a specific WhatsApp notification.
      */
+    Optional<Visitor> findByPaWhatsappMessageSid(String sid);
     Optional<Visitor> findByWhatsappMessageSid(String whatsappMessageSid);
 
     @Query("SELECT v FROM Visitor v WHERE v.whatsappMessageSid = :sid OR v.paWhatsappMessageSid = :sid")

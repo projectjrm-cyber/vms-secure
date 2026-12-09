@@ -68,17 +68,48 @@ class SessionAuthorizationTests {
     }
 
     @Test
+    void registrationReturnsFieldErrorsAndOlderPasswordsStillWork() throws Exception {
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"x?","mobile":"12345","fullName":"Name123",
+                                 "password":"short","confirmPassword":"different"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.username").isNotEmpty())
+                .andExpect(jsonPath("$.errors.mobile").isNotEmpty())
+                .andExpect(jsonPath("$.errors.fullName").isNotEmpty())
+                .andExpect(jsonPath("$.errors.password").isNotEmpty())
+                .andExpect(jsonPath("$.errors.confirmPassword").isNotEmpty());
+        User existing = new User();
+        existing.setUsername("existing-legacy-sign-in");
+        existing.setPassword("old-pass");
+        existing.setRole("RECEPTIONIST");
+        users.saveAndFlush(existing);
+        mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"existing-legacy-sign-in","password":"old-pass"}
+                                """))
+                .andExpect(status().isOk());
+    }
+
+    @Test
     void publicRegistrationCannotSetRoleAndDeactivationRevokesExistingSession() throws Exception {
-        String name = "test-" + UUID.randomUUID();
+        String name = "test-" + UUID.randomUUID().toString().substring(0, 20);
         String password = "test-" + UUID.randomUUID();
         mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"username":"%s","password":"%s","mobile":"9000000001","role":"SUPER_ADMIN"}
-                                """.formatted(name, password)))
+                                {"username":"%s","password":"%s","confirmPassword":"%s","mobile":"+91 90000-00001","role":"SUPER_ADMIN"}
+                                """.formatted(name, password, password)))
                 .andExpect(status().isOk());
 
         var user = users.findByUsername(name).orElseThrow();
         assertThat(user.getRole()).isEqualTo("RECEPTIONIST");
+        assertThat(user.getMobile()).isEqualTo("+919000000001");
+        mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"username":"%s","password":"%s","confirmPassword":"%s","mobile":"9000000001"}
+                                """.formatted(name.toUpperCase(java.util.Locale.ROOT), password, password)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.errors.username").isNotEmpty());
         assertThat(user.getPassword()).startsWith("{pbkdf2}").isNotEqualTo(password);
         var result = mvc.perform(post("/auth/login").contentType(MediaType.APPLICATION_JSON)
                         .content("""

@@ -263,7 +263,11 @@
     #register h2 { font-size: clamp(1.45rem, 3.5vw, 2.45rem); }
     #register form { gap: 8px; }
     #register .field { gap: 4px; }
-    #register input { min-height: 44px; padding-block: 8px; }
+    #register input, #register select { min-height: 44px; padding-block: 8px; }
+    #registrationOfficeField[hidden], #registrationCodeField[hidden] { display: none; }
+    .registration-error { color: #9f1c27; font-size: .78rem; margin: 0; }
+    #register [aria-invalid="true"] { border-color: #b91c32; }
+    #regOffice { width: 100%; border: 1px solid #c7d3e6; border-radius: 12px; padding-inline: 14px; background: #f4f7fc; color: #0b1f55; }
     #register .submit { min-height: 44px; margin-top: 7px; }
     #register .form-switch { margin-top: 10px; }
 
@@ -363,25 +367,46 @@
 
       <section id="register" aria-labelledby="registerTitle" hidden>
         <h2 id="registerTitle">Create an account</h2>
-        <form id="registerForm">
+        <form id="registerForm" novalidate>
           <div class="field">
             <label for="regUser">Username</label>
-            <input id="regUser" autocomplete="username" required>
+            <input id="regUser" autocomplete="username" required aria-describedby="usernameError">
+            <p id="usernameError" class="registration-error" aria-live="polite" hidden></p>
           </div>
           <div class="field">
             <label for="regMobile">Mobile number</label>
-            <input type="tel" id="regMobile" autocomplete="tel" required>
+            <input type="tel" id="regMobile" autocomplete="tel" required aria-describedby="mobileError">
+            <p id="mobileError" class="registration-error" aria-live="polite" hidden></p>
           </div>
           <div class="field">
             <label for="regFullName">Full name (optional)</label>
-            <input id="regFullName" autocomplete="name">
+            <input id="regFullName" autocomplete="name" aria-describedby="fullNameError">
+            <p id="fullNameError" class="registration-error" aria-live="polite" hidden></p>
+          </div>
+          <div class="field" id="registrationOfficeField" hidden>
+            <label for="regOffice">Your office</label>
+            <select id="regOffice" class="cyber-input" aria-describedby="officeIdError">
+              <option value="">Select your office</option>
+            </select>
+            <p id="officeIdError" class="registration-error" aria-live="polite" hidden></p>
+          </div>
+          <div class="field" id="registrationCodeField" hidden>
+            <label for="regOfficeCode">Office registration code</label>
+            <input id="regOfficeCode" type="password" autocomplete="off" aria-describedby="officeCodeError">
+            <p id="officeCodeError" class="registration-error" aria-live="polite" hidden></p>
           </div>
           <div class="field">
             <label for="regPass">Password</label>
             <div class="password-field">
-              <input type="password" id="regPass" autocomplete="new-password" required>
+              <input type="password" id="regPass" autocomplete="new-password" required aria-describedby="passwordError">
               <button type="button" class="password-toggle" aria-controls="regPass" aria-label="Show password">Show</button>
             </div>
+            <p id="passwordError" class="registration-error" aria-live="polite" hidden></p>
+          </div>
+          <div class="field">
+            <label for="regConfirmPass">Confirm password</label>
+            <input type="password" id="regConfirmPass" autocomplete="new-password" required aria-describedby="confirmPasswordError">
+            <p id="confirmPasswordError" class="registration-error" aria-live="polite" hidden></p>
           </div>
           <button class="submit">Create account</button>
         </form>
@@ -431,28 +456,97 @@
     });
   });
 
+  const registrationOffices = fetch('/auth/registration-offices').then(async response => {
+    if (!response.ok) throw new Error('Could not load offices.');
+    const settings = await response.json();
+    const office = document.getElementById('regOffice');
+    document.getElementById('registrationOfficeField').hidden = !settings.required;
+    office.required = settings.required;
+    document.getElementById('registrationCodeField').hidden = !settings.required;
+    document.getElementById('regOfficeCode').required = settings.required;
+    for (const item of settings.offices) office.add(new Option(item.name, item.id));
+    return true;
+  }).catch(() => false);
+
+  const registrationFields = {
+    username: 'regUser', mobile: 'regMobile', fullName: 'regFullName',
+    officeId: 'regOffice', officeCode: 'regOfficeCode', password: 'regPass', confirmPassword: 'regConfirmPass'
+  };
+
+  function showRegistrationErrors(errors) {
+    let firstInvalid;
+    for (const [key, id] of Object.entries(registrationFields)) {
+      const field = document.getElementById(id);
+      const message = document.getElementById(key + 'Error');
+      message.textContent = errors[key] || '';
+      message.hidden = !errors[key];
+      if (errors[key]) {
+        field.setAttribute('aria-invalid', 'true');
+        firstInvalid ||= field;
+      } else {
+        field.removeAttribute('aria-invalid');
+      }
+    }
+    firstInvalid?.focus();
+  }
+
+  for (const [key, id] of Object.entries(registrationFields)) {
+    document.getElementById(id).addEventListener('input', event => {
+      event.target.removeAttribute('aria-invalid');
+      document.getElementById(key + 'Error').hidden = true;
+    });
+  }
+
   async function handleRegister() {
+    if (!await registrationOffices) return Swal.fire('Registration unavailable', 'Could not load offices. Refresh and try again.', 'error');
+    const office = document.getElementById('regOffice');
+    const officeId = office.value ? Number(office.value) : null;
+    const officeCode = document.getElementById('regOfficeCode').value;
     const username = document.getElementById('regUser').value.trim();
     const mobile = document.getElementById('regMobile').value.trim();
     const password = document.getElementById('regPass').value;
-    const fullName = document.getElementById('regFullName').value.trim();
+    const fullName = document.getElementById('regFullName').value.trim().replace(/\s+/g, ' ');
+    const confirmPassword = document.getElementById('regConfirmPass').value;
+    const errors = {};
+    if (!/^[A-Za-z0-9._-]{3,30}$/.test(username)) errors.username = 'Use 3–30 letters, numbers, periods, underscores, or hyphens.';
+    if (!/^(?:[+]91)?[6-9][0-9]{9}$/.test(mobile.replace(/[ \t-]/g, ''))) {
+      errors.mobile = 'Enter a 10-digit Indian mobile number starting with 6, 7, 8, or 9.';
+    }
+    if (fullName && (fullName.length > 100 || !/^\p{L}[\p{L}\p{M} .'’\-]*$/u.test(fullName))) {
+      errors.fullName = 'Use up to 100 characters with letters, spaces, periods, apostrophes, or hyphens.';
+    }
+    if (office.required && !officeId) errors.officeId = 'Select an available office.';
+    if (office.required && (officeCode.length < 12 || officeCode.length > 128)) {
+      errors.officeCode = 'Enter the registration code for this office.';
+    }
+    if (!password.trim() || password.length < 12 || password.length > 128) errors.password = 'Use a password with 12–128 characters.';
+    if (!confirmPassword || confirmPassword !== password) errors.confirmPassword = 'Re-enter the same password.';
+    showRegistrationErrors(errors);
+    if (Object.keys(errors).length) return;
 
-    if (!username || !mobile || !password) return Swal.fire('Missing Data', 'Fill all mandatory fields.', 'warning');
-
+    const submit = document.querySelector('#registerForm button[type="submit"], #registerForm .submit');
+    submit.disabled = true;
     try {
       const res = await fetch('/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, mobile, password, fullName })
+        body: JSON.stringify({ username, mobile, password, fullName, officeId, confirmPassword, officeCode })
       });
       if (res.ok) {
-        await Swal.fire('Success', 'Account created!', 'success');
+        const result = await res.json();
+        document.getElementById('registerForm').reset();
+        await Swal.fire('Success', result.message, 'success');
         showForm(false);
       } else {
         const err = await res.json();
-        Swal.fire('Error', err.message || 'Registration failed', 'error');
+        if (err.errors) showRegistrationErrors(err.errors);
+        else Swal.fire('Error', err.message || 'Registration failed.', 'error');
       }
-    } catch (e) { Swal.fire('Error', 'Server Sync Lost', 'error'); }
+    } catch (e) {
+      Swal.fire('Error', 'Could not reach the server. Try again.', 'error');
+    } finally {
+      submit.disabled = false;
+    }
   }
 
   async function handleLogin() {

@@ -45,19 +45,44 @@ public class OfficeVisitorAccess {
         if (userId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
+        List<Scope> available = operationalOffices(request);
+        String selected = request.getHeader("X-VMS-Office");
+        if (selected == null) selected = request.getParameter("operatingOffice");
+        if (selected == null && available.size() > 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select an operating office");
+        }
+        final String office = selected;
+        return available.stream().filter(scope -> office == null || scope.officeId().toString().equals(office))
+                .findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "No active office assignment"));
+    }
+
+    public List<Scope> operationalOffices(HttpServletRequest request) {
+        var session = request.getSession(false);
+        Object userId = session == null ? null : session.getAttribute(SessionAccessInterceptor.USER_ID);
+        if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         return jdbc.sql("""
-                SELECT o.id AS office_id, o.name AS office_name, t.id AS tenure_id, f.id AS officer_id,
+                SELECT DISTINCT o.id AS office_id, o.name AS office_name, t.id AS tenure_id, f.id AS officer_id,
                        f.name AS officer_name, d.name AS designation, f.service_category,
-                       f.portrait_data IS NOT NULL AS portrait_available
+                       f.portrait_data IS NOT NULL AS portrait_available, o.unit_id, ou.division,
+                       coalesce(parent_office.name, parent.name) AS reporting_authority
                 FROM users u
-                JOIN offices o ON o.id = u.office_id AND o.active
+                JOIN office_memberships m ON m.user_id = u.id
+                JOIN offices o ON o.id = m.office_id AND o.active
+                LEFT JOIN organizational_units ou ON ou.id = o.unit_id
+                LEFT JOIN organizational_units parent ON parent.id = ou.parent_id
+                LEFT JOIN LATERAL (
+                    SELECT name FROM offices WHERE unit_id = parent.id AND active ORDER BY id LIMIT 1
+                ) parent_office ON true
                 JOIN officer_tenures t ON t.office_id = o.id AND t.ends_on IS NULL AND t.starts_on <= CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date)
                 JOIN officers f ON f.id = t.officer_id AND f.active
                 JOIN officer_designations d ON d.id = t.designation_id
                 WHERE u.id = :userId AND u.active
-                  AND (u.officer_id IS NULL OR u.officer_id = t.officer_id)
-                """).param("userId", userId).query(Scope.class).optional()
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "No active office assignment"));
+                  AND (ou.id IS NULL OR ou.active)
+                  AND m.starts_on <= CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date)
+                  AND (m.ends_on IS NULL OR m.ends_on > CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date))
+                  AND (m.officer_tenure_id IS NULL OR m.officer_tenure_id = t.id)
+                ORDER BY o.name, o.id
+                """).param("userId", userId).query(Scope.class).list();
     }
 
     public List<Station> stations(Scope scope) {
@@ -67,6 +92,32 @@ public class OfficeVisitorAccess {
                 WHERE m.office_id = :office AND p.active ORDER BY p.name, p.id
                 """).param("office", scope.officeId()).query(Station.class).list();
     }
+
+    public Optional<NotificationRoute> notificationRoute(Long visitId) {
+        return jdbc.sql("""
+                SELECT n.recipient, n.template_sid
+                FROM visitors v JOIN office_notifications n
+                  ON n.office_id = v.office_id AND n.officer_tenure_id = v.officer_tenure_id
+                JOIN offices o ON o.id = n.office_id AND o.active
+                LEFT JOIN organizational_units unit ON unit.id = o.unit_id
+                JOIN officer_tenures t ON t.id = n.officer_tenure_id AND t.ends_on IS NULL
+                JOIN officers f ON f.id = t.officer_id AND f.active
+                WHERE v.id = :visit AND n.enabled AND n.verified AND (unit.id IS NULL OR unit.active)
+                """).param("visit", visitId).query(NotificationRoute.class).optional();
+    }
+
+    public void recordNotification(Long visitId, String sid, String recipient) {
+        jdbc.sql("""
+                UPDATE visitors SET whatsapp_message_sid = :sid, notification_recipient = :recipient WHERE id = :visit
+                """).param("sid", sid).param("recipient", recipient).param("visit", visitId).update();
+    }
+
+    public boolean isNotificationRecipient(Long visitId, String recipient) {
+        return jdbc.sql("SELECT EXISTS (SELECT 1 FROM visitors WHERE id = :id AND notification_recipient = :recipient)")
+                .param("id", visitId).param("recipient", recipient).query(Boolean.class).single();
+    }
+
+    public record NotificationRoute(String recipient, String templateSid) {}
 
     public Optional<Long> currentNotificationOfficer(Long visitId) {
         return jdbc.sql("""
@@ -145,6 +196,10 @@ public class OfficeVisitorAccess {
         if (!enabled) {
             return visits.findById(id);
         }
+        var session = request.getSession(false);
+        if ("SUPER_ADMIN".equals(session.getAttribute(com.vms.controller.AuthController.STAFF_ROLE_SESSION_ATTRIBUTE))) {
+            return visits.findById(id);
+        }
         Scope scope = requireScope(request);
         return visits.findCurrentOfficeVisit(id, scope.officeId(), scope.tenureId());
     }
@@ -217,20 +272,27 @@ public class OfficeVisitorAccess {
         visit.setPreviousVisitCount(previous);
         visit.setCurrentVisitNumber(previous + 1);
         visit.setTotalVisitCount(previous + 1);
+        var session = request.getSession(false);
+        visit.setLoggedBy((String) session.getAttribute(com.vms.controller.AuthController.STAFF_NAME_SESSION_ATTRIBUTE));
         Visitor saved = visits.saveAndFlush(visit);
         jdbc.sql("""
                 UPDATE visitors SET visitor_profile_id = :profile, office_id = :office, officer_id = :officer,
                     officer_tenure_id = :tenure, police_station_id = :station, officer_name_snapshot = :officerName,
-                    officer_designation_snapshot = :designation, office_name_snapshot = :officeName WHERE id = :id
+                    officer_designation_snapshot = :designation, office_name_snapshot = :officeName,
+                    registered_by_user_id = :registrar, registration_login_id = :loginAudit, unit_id = :unit WHERE id = :id
                 """).param("profile", profileId).param("office", scope.officeId()).param("officer", scope.officerId())
                 .param("tenure", scope.tenureId()).param("station", stationId).param("officerName", scope.officerName())
                 .param("designation", scope.designation()).param("officeName", scope.officeName()).param("id", saved.getId())
+                .param("registrar", session.getAttribute(SessionAccessInterceptor.USER_ID))
+                .param("loginAudit", session.getAttribute(SessionAccessInterceptor.LOGIN_AUDIT_ID), java.sql.Types.BIGINT)
+                .param("unit", scope.unitId(), java.sql.Types.BIGINT)
                 .update();
         return saved;
     }
 
     public record Scope(Long officeId, String officeName, Long tenureId, Long officerId,
-                        String officerName, String designation, String serviceCategory, boolean portraitAvailable) {}
+                        String officerName, String designation, String serviceCategory, boolean portraitAvailable,
+                        Long unitId, String division, String reportingAuthority) {}
     public record PassOfficer(String name, String designation) {}
     public record Station(Long id, String name, String nameKn) {}
 }

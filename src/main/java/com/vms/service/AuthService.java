@@ -26,6 +26,12 @@ public class AuthService {
     @Autowired
     private LoginAuditRepository auditRepo;
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+    @org.springframework.beans.factory.annotation.Value("${vms.centralized.enabled:false}")
+    private boolean centralized;
+
     private static final String PASSWORD_PREFIX = "{pbkdf2}";
     private final Pbkdf2PasswordEncoder passwords = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
 
@@ -34,7 +40,7 @@ public class AuthService {
     }
 
     @Transactional
-    public Optional<User> login(LoginRequest request) {
+    public Optional<AuthenticatedLogin> login(LoginRequest request) {
         return userRepo.findByUsername(request.getUsername()).filter(user -> {
             String stored = user.getPassword();
             if (!Boolean.TRUE.equals(user.getActive()) || stored == null) {
@@ -42,6 +48,9 @@ public class AuthService {
             }
 
             boolean encoded = stored.startsWith(PASSWORD_PREFIX);
+            if ("admin".equalsIgnoreCase(user.getUsername()) && retiredPassword(request.getPassword())) {
+                return false;
+            }
             boolean matches = encoded
                     ? passwords.matches(request.getPassword(), stored.substring(PASSWORD_PREFIX.length()))
                     : MessageDigest.isEqual(stored.getBytes(StandardCharsets.UTF_8),
@@ -53,24 +62,52 @@ public class AuthService {
             if (!encoded) {
                 user.setPassword(encodePassword(request.getPassword()));
             }
+            return true;
+        }).map(user -> {
             LoginAudit audit = new LoginAudit();
             audit.setUserId(user.getId());
             audit.setLoginTime(LocalDateTime.now());
-            auditRepo.save(audit);
-            return true;
+            Long auditId = auditRepo.save(audit).getId();
+            if (centralized) recordLoginOffice(user.getId(), auditId);
+            return new AuthenticatedLogin(user, auditId);
         });
     }
 
-    /**
-     * Finds the active session, sets logout time, and calculates duration.
-     */
-    public String logoutUser(Long userId) {
-        // Find the most recent login record for this specific user
-        LoginAudit audit = auditRepo.findTopByUserIdOrderByLoginTimeDesc(userId);
-
-        if (audit == null || audit.getLogoutTime() != null) {
-            return "No active session found for this user.";
+    private boolean retiredPassword(String password) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(password.getBytes(StandardCharsets.UTF_8));
+            byte[] retired = java.util.HexFormat.of().parseHex("4587bf9d583f91cdb727670f5d0ce011c2278df8e911c066a92cfa7e3eba40eb");
+            return MessageDigest.isEqual(digest, retired);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
         }
+    }
+
+    private void recordLoginOffice(Long userId, Long auditId) {
+        jdbc.sql("""
+                UPDATE login_audit SET office_id = (
+                    SELECT min(o.id) FROM office_memberships m
+                    JOIN offices o ON o.id = m.office_id AND o.active
+                    LEFT JOIN organizational_units u ON u.id = o.unit_id
+                    JOIN officer_tenures t ON t.office_id = o.id AND t.ends_on IS NULL
+                    JOIN officers f ON f.id = t.officer_id AND f.active
+                    WHERE m.user_id = :user AND (u.id IS NULL OR u.active)
+                      AND m.starts_on <= CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date)
+                      AND (m.ends_on IS NULL OR m.ends_on > CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date))
+                      AND t.starts_on <= CAST(now() AT TIME ZONE 'Asia/Kolkata' AS date)
+                      AND (m.officer_tenure_id IS NULL OR m.officer_tenure_id = t.id)
+                    HAVING count(DISTINCT o.id) = 1
+                ) WHERE id = :audit
+                """).param("audit", auditId).param("user", userId).update();
+    }
+
+    public record AuthenticatedLogin(User user, Long auditId) {}
+
+    @Transactional
+    public void logoutSession(Long auditId) {
+        if (auditId == null) return;
+        LoginAudit audit = auditRepo.findForLogout(auditId).orElse(null);
+        if (audit == null || audit.getLogoutTime() != null) return;
 
         LocalDateTime logoutTime = LocalDateTime.now();
         audit.setLogoutTime(logoutTime);
@@ -88,6 +125,5 @@ public class AuthService {
 
         auditRepo.save(audit);
 
-        return "Logout successful. Duration: " + timeString;
     }
 }

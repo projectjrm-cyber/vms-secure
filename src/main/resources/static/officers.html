@@ -103,7 +103,7 @@
           <thead class="bg-[#25469b] text-[11px] font-bold uppercase text-white">
           <tr>
             <th class="p-5">Name & Employee ID</th>
-            <th class="p-5">Contact (WhatsApp)</th>
+            <th class="p-5">Mobile Contact</th>
             <th class="p-5">Department</th>
             <th class="p-5">PA Information</th>
             <th class="p-5 text-center">Action</th>
@@ -119,6 +119,18 @@
     <div class="officer-panel rounded-xl p-6 border-t-4 border-[#f5b921]">
       <h2 id="officerFormTitle" class="text-xl font-black text-[#0f1f4b] uppercase mb-6">Add New Officer</h2>
       <div class="space-y-4">
+        <div id="directoryControls" hidden>
+          <label for="officerMode">Officer details</label>
+          <select id="officerMode" class="cyber-input w-full p-3 rounded-xl">
+            <option value="manual">Enter manually</option>
+            <option value="directory">Select from police directory</option>
+          </select>
+          <div id="referenceFields" hidden class="space-y-2 mt-2">
+            <input id="referenceOfficer" list="referenceOfficerChoices" class="cyber-input w-full p-3 rounded-xl" aria-label="Search predefined police officers" placeholder="Search designation or officer name">
+            <datalist id="referenceOfficerChoices"></datalist>
+            <p id="referenceNotes" class="text-xs text-slate-600" aria-live="polite"></p>
+          </div>
+        </div>
         <div>
           <label class="text-[10px] font-bold uppercase text-slate-500 ml-1">Full Name <span class="text-red-500">*</span></label>
           <input id="name" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Ex: Raj Kumar">
@@ -128,12 +140,27 @@
           <input id="eid" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Ex: EMP-102">
         </div>
         <div>
-          <label class="text-[10px] font-bold uppercase text-slate-500 ml-1">WhatsApp Phone Number <span class="text-red-500">*</span></label>
+          <label class="text-[10px] font-bold uppercase text-slate-500 ml-1">Mobile Contact Number</label>
           <input id="mobileNumber" class="cyber-input w-full p-4 rounded-xl mt-1" value="+91">
         </div>
         <div>
           <label class="text-[10px] font-bold uppercase text-slate-500 ml-1">Department</label>
-          <input id="dept" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Ex: Security / IT">
+          <input id="dept" list="departmentOptions" class="cyber-input w-full p-4 rounded-xl mt-1" placeholder="Ex: Security / IT">
+        </div>
+
+        <datalist id="departmentOptions"></datalist>
+        <datalist id="divisionOptions"></datalist>
+        <div id="officerDetails" class="space-y-2" hidden>
+          <label class="block">Designation<input id="officialDesignation" list="designationOptions" class="cyber-input w-full p-3 rounded-xl"></label>
+          <datalist id="designationOptions"></datalist>
+          <button type="button" id="addDesignation" class="block text-sm font-bold text-[#25469b]">+ Add New Designation</button>
+          <label>Service suffix<input id="serviceCategory" class="cyber-input w-full p-3 rounded-xl" placeholder="IPS / KSPS"></label>
+          <label id="officerDivisionLabel">Division<input id="officerDivision" list="divisionOptions" class="cyber-input w-full p-3 rounded-xl"></label>
+          <label>Office telephone<input id="officePhone" type="tel" class="cyber-input w-full p-3 rounded-xl"></label>
+          <label>Photograph<input id="officerPhoto" type="file" accept="image/jpeg,image/png" class="w-full"></label>
+          <label>Assign to office<select id="profileOffice" class="cyber-input w-full p-3 rounded-xl"></select></label>
+          <label id="suggestedOfficeLabel" hidden>Suggested office<input id="suggestedOffice" class="cyber-input w-full p-3 rounded-xl"></label>
+          <label id="profileParentLabel" hidden>Reporting authority<select id="profileParent" class="cyber-input w-full p-3 rounded-xl"></select></label>
         </div>
 
         <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200">
@@ -165,9 +192,33 @@
     </div>
   </aside>
 </div>
+<section id="whatsappSettings" class="officer-panel rounded-xl overflow-hidden mt-6" hidden>
+  <div class="p-6 border-b border-slate-100 bg-slate-50">
+    <h2 class="text-lg font-bold text-[#0f1f4b] uppercase">Settings</h2>
+  </div>
+  <form id="whatsappSettingsForm" class="p-6 flex flex-wrap gap-4 items-end">
+    <label class="grid gap-2 text-sm font-bold text-slate-600">
+      Enable WhatsApp Notifications
+      <select name="enabled" class="cyber-input rounded-xl p-3">
+        <option value="false">No</option>
+        <option value="true">Yes</option>
+      </select>
+    </label>
+    <label class="grid gap-2 text-sm font-bold text-slate-600">
+      WhatsApp Provider
+      <select name="provider" class="cyber-input rounded-xl p-3">
+        <option value="TWILIO">Twilio</option>
+        <option value="META">Meta WhatsApp Cloud API</option>
+      </select>
+    </label>
+    <button type="submit" class="btn-primary px-4 py-3 rounded-xl text-sm font-bold">Save Settings</button>
+    <p id="whatsappSettingsStatus" class="w-full text-sm text-slate-600" role="status"></p>
+  </form>
+</section>
 <section id="tenureManagement" class="officer-panel rounded-xl overflow-hidden mt-6" hidden>
   <div class="p-6 border-b border-slate-100 bg-slate-50 flex flex-wrap gap-3 items-center justify-between">
     <h2 class="text-lg font-bold text-[#0f1f4b] uppercase">Officers and Tenures</h2>
+    <button id="configureOrganization" type="button" class="btn-primary px-4 py-2 rounded-xl text-sm font-bold" hidden>Advanced Setup</button>
     <button id="replaceOfficer" type="button" class="btn-primary px-4 py-2 rounded-xl text-sm font-bold" disabled>Transfer / Replace Officer</button>
   </div>
   <div class="p-6">
@@ -345,6 +396,7 @@
         if (!officer) return;
 
         editingOfficerId = id;
+        if (window.officerOrganization) window.officerOrganization.pendingEdit = window.officerOrganization.edit(id);
         document.getElementById('name').value = officer.name;
         document.getElementById('eid').value = officer.employeeId || '';
         document.getElementById('dept').value = officer.department || '';
@@ -361,6 +413,7 @@
 
     function resetOfficerForm() {
         editingOfficerId = null;
+        window.officerOrganization?.reset();
         for (const id of ['name', 'eid', 'dept', 'paName']) {
             document.getElementById(id).value = '';
         }
@@ -380,7 +433,7 @@
         const paName = document.getElementById('paName').value.trim();
         const paMobileNumber = document.getElementById('paMobileNumber').value.trim();
 
-        if(!name || mobileNumber === "+91" || mobileNumber.length < 13) {
+        if (!name || (!window.officerOrganization?.enabled && (mobileNumber === "+91" || mobileNumber.length < 13))) {
             return Swal.fire({ icon: 'error', title: 'Invalid Data', text: 'Please provide a valid Name and 10-digit Mobile Number after +91.', confirmButtonColor: '#25469b' });
         }
 
@@ -392,7 +445,7 @@
             name: name,
             employeeId: document.getElementById('eid').value.trim(),
             department: document.getElementById('dept').value.trim(),
-            mobileNumber: mobileNumber,
+            mobileNumber: mobileNumber === '+91' ? '' : mobileNumber,
             hasPA: paAvailable,
             paName: paAvailable ? paName : null,
             paMobileNumber: paAvailable ? paMobileNumber : null
@@ -401,7 +454,9 @@
         const editing = editingOfficerId !== null;
         const button = document.getElementById('saveOfficerBtn');
         button.disabled = true;
+        let savedId = editingOfficerId;
         try {
+            if (window.officerOrganization?.enabled) await window.officerOrganization.validate(name, editingOfficerId);
             const res = await fetch(editing ? `/api/officers/${editingOfficerId}` : '/api/officers/add', {
                 method: editing ? 'PUT' : 'POST',
                 headers:{'Content-Type':'application/json'},
@@ -414,11 +469,20 @@
                 return;
             }
 
+            savedId = editing ? editingOfficerId : (await res.json()).id;
+            if (window.officerOrganization?.enabled) await window.officerOrganization.save(savedId);
             resetOfficerForm();
             await load();
             Swal.fire({icon:'success', title:editing ? 'Officer Updated' : 'Officer Registered', showConfirmButton:false, timer:1500});
-        } catch {
-            Swal.fire('Error', 'Communication failed', 'error');
+        } catch (error) {
+            if (savedId != null) {
+                editingOfficerId = savedId;
+                document.getElementById('officerFormTitle').textContent = 'Edit Officer';
+                document.getElementById('saveOfficerBtn').textContent = 'Save Changes';
+                document.getElementById('cancelOfficerEdit').classList.remove('hidden');
+                await load();
+            }
+            Swal.fire('Officer setup incomplete', error.message || 'Communication failed', 'error');
         } finally {
             button.disabled = false;
         }
@@ -431,6 +495,8 @@
         }
     }
 </script>
-<script src="/tenure-management.js"></script>
+<script src="/tenure-management.js?v=active-offices"></script>
+<script src="/officer-organization.js?v=office-activity-permissions"></script>
+<script src="/whatsapp-settings.js"></script>
 </body>
 </html>

@@ -26,12 +26,32 @@ public class OfficerController {
     @Autowired
     private OfficeVisitorAccess officeAccess;
 
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
+
+    @org.springframework.beans.factory.annotation.Value("${vms.release.reference-root:}")
+    private String referenceRoot;
+
+    @Transactional
     @PostMapping("/add")
     public ResponseEntity<?> addOfficer(@RequestBody Officer officer) {
         try {
+            if (officer.getName() == null || officer.getName().isBlank()
+                    || officer.getName().length() > 255) return ResponseEntity.badRequest().body("Enter a valid officer name.");
+            officer.setId(null);
+            officer.setEmployeeId(clean(officer.getEmployeeId()));
+            officer.setName(officer.getName().trim());
+            officer.setMobileNumber(officer.getMobileNumber() == null ? "" : officer.getMobileNumber().trim());
+            if (!referenceRoot.isBlank()) {
+                jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(lower(:name), 637260))")
+                        .param("name", officer.getName()).query((rs, row) -> true).single();
+                if (officerRepository.existsByNameIgnoreCaseAndMobileNumber(officer.getName(), officer.getMobileNumber())) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT).body("This officer profile already exists. Open it with Edit.");
+                }
+            }
             return ResponseEntity.ok(officerRepository.save(officer));
-        } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Error: " + e.getMessage());
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body("The officer profile conflicts with an existing record.");
         }
     }
 
@@ -67,7 +87,8 @@ public class OfficerController {
         String department = clean(update.department());
         String paName = update.hasPA() ? clean(update.paName()) : null;
         String paMobile = update.hasPA() ? clean(update.paMobileNumber()) : null;
-        if (name == null || mobile == null || !mobile.matches("[+]91[0-9]{10}")
+        if (name == null || (!officeAccess.enabled() && (mobile == null || !mobile.matches("[+]91[0-9]{10}")))
+                || (mobile != null && mobile.length() > 40)
                 || name.length() > 255 || (employeeId != null && employeeId.length() > 255)
                 || (department != null && department.length() > 255)
                 || (update.hasPA() && (paName == null || paName.length() > 255
@@ -76,7 +97,7 @@ public class OfficerController {
         }
 
         String oldName = officer.getName();
-        if (!oldName.equals(name) && officerRepository.existsByName(name)) {
+        if (!officeAccess.enabled() && !oldName.equals(name) && officerRepository.existsByName(name)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("An officer with that name already exists.");
         }
         if (employeeId != null && officerRepository.existsByEmployeeIdAndIdNot(employeeId, id)) {
@@ -86,7 +107,7 @@ public class OfficerController {
         officer.setName(name);
         officer.setEmployeeId(employeeId);
         officer.setDepartment(department);
-        officer.setMobileNumber(mobile);
+        officer.setMobileNumber(mobile == null ? "" : mobile);
         officer.setHasPA(update.hasPA());
         officer.setPaName(paName);
         officer.setPaMobileNumber(paMobile);

@@ -3,7 +3,7 @@
     const table = document.getElementById('handoverRows');
 
     async function loadHandovers() {
-        const response = await fetch('/api/visitors/handovers');
+        const response = await officeFetch('/api/visitors/handovers');
         if (!response.ok) {
             panel.hidden = true;
             return;
@@ -44,7 +44,7 @@
                 const options = status
                     ? {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({status})}
                     : {method: 'PUT'};
-                const update = await fetch(path, options);
+                const update = await officeFetch(path, options);
                 if (!update.ok) throw new Error();
                 await loadHandovers();
             } catch {

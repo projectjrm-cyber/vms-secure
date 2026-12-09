@@ -39,6 +39,8 @@ public class WhatsAppController {
 
     @Autowired
     private OfficeVisitorAccess officeAccess;
+    @Autowired
+    private org.springframework.jdbc.core.simple.JdbcClient jdbc;
 
     private String updateStatus(Long id, VisitorStatus status, String color, String title) {
         if (officeAccess.enabled()) {
@@ -68,15 +70,19 @@ public class WhatsAppController {
                     || visitor.getStatus() == VisitorStatus.CHECKED_OUT) {
                 return "<p>This visitor has already checked out.</p>";
             }
-            visitor.setStatus(status);
-            visitorRepo.save(visitor);
+            int decided = jdbc.sql("""
+                    UPDATE visitors SET status = :status, officer_decision = :status, handled_by = 'OFFICER'
+                    WHERE id = :id AND status = 'PENDING' AND check_out_time IS NULL
+                    """).param("id", id).param("status", status.name()).update();
+            if (decided == 0) return "<p>This visit is already resolved.</p>";
 
             // Returns a clean, professional response page for the officer's mobile browser
             return "<html><head><meta name='viewport' content='width=device-width, initial-scale=1.0'></head>" +
                     "<body style='text-align:center; font-family:sans-serif; padding:50px 20px; background-color:#f8fafc;'>" +
                     "<div style='display:inline-block; padding:40px; background:white; border-radius:24px; box-shadow:0 20px 25px -5px rgba(0,0,0,0.1); max-width:400px; width:100%;'>" +
                     "<h1 style='color:" + color + "; font-size:32px; margin-bottom:10px;'>" + title + "</h1>" +
-                    "<p style='font-size:18px; color:#334155; margin-bottom:5px;'>Visitor: <b>" + visitor.getFullName() + "</b></p>" +
+                    "<p style='font-size:18px; color:#334155; margin-bottom:5px;'>Visitor: <b>"
+                    + org.springframework.web.util.HtmlUtils.htmlEscape(visitor.getFullName()) + "</b></p>" +
                     "<p style='font-size:14px; color:#64748b;'>The Kiosk Dashboard has been updated.</p>" +
                     "<div style='margin-top:30px; padding-top:20px; border-top:1px solid #f1f5f9;'>" +
                     "<p style='color:#94a3b8; font-size:12px;'>VMS SECURE SYSTEM</p>" +
