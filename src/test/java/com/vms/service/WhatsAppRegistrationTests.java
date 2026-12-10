@@ -42,9 +42,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "vms.messaging.mock=false",
         "vms.daily-checkout.enabled=false",
         "vms.messaging.auth-token=fixture-token",
-        "vms.messaging.template-sid=fixture-template",
+        "vms.messaging.account-sid=AC00000000000000000000000000000000",
+        "vms.messaging.whatsapp-number=+919000000071",
+        "vms.messaging.template-sid=HX00000000000000000000000000000000",
         "VMS_META_APP_SECRET=fixture-meta-secret",
-        "VMS_META_PHONE_ID=123456"
+        "VMS_META_PHONE_ID=123456", "VMS_META_ACCESS_TOKEN=fixture-token",
+        "VMS_META_BUSINESS_ID=654321", "VMS_META_GRAPH_VERSION=v23.0",
+        "VMS_META_TEMPLATE=visitor_notification", "VMS_META_VERIFY_TOKEN=fixture-verify"
 })
 @AutoConfigureMockMvc
 @DisabledIfEnvironmentVariable(named = "SPRING_PROFILES_ACTIVE", matches = ".*centralized.*")

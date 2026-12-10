@@ -35,7 +35,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(classes = VisitorManagementApplication.class, properties = {
         "vms.messaging.auth-token=fixture-auth-token", "vms.links.public-base-url=http://localhost:8080",
         "vms.messaging.account-sid=", "vms.messaging.whatsapp-number=", "vms.release.reference-root=",
-        "vms.messaging.mock=true", "vms.messaging.worker-enabled=false"
+        "vms.messaging.mock=true", "vms.messaging.worker-enabled=false",
+        "VMS_META_APP_SECRET=fixture-meta-secret", "VMS_META_PHONE_ID=123456", "VMS_META_ACCESS_TOKEN=fixture-token",
+        "VMS_META_BUSINESS_ID=654321", "VMS_META_GRAPH_VERSION=v23.0",
+        "VMS_META_TEMPLATE=visitor_notification", "VMS_META_VERIFY_TOKEN=fixture-verify"
 })
 @AutoConfigureMockMvc
 @Transactional

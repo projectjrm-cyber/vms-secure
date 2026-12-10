@@ -1136,16 +1136,15 @@
             }
             if (!response.ok) {
                 if (response.status === 403) {
-                    const banner = await officeFetch('/api/offices/banner');
-                    if (banner.ok) renderOfficerBanner(await banner.json(), '/api/offices/banner/portrait');
-                    else document.querySelector('.masthead-profile').classList.add('invisible');
                     document.getElementById('vPoliceStation').options.length = 1;
                 }
                 return;
             }
             const {scope, stations, mayDecide} = await response.json();
             mayDecideVisits = mayDecide;
-            renderOfficerBanner(scope, officeUrl('/api/offices/current/portrait'));
+            if (sessionStorage.getItem('userRole') !== 'SUPER_ADMIN') {
+                renderOfficerBanner(scope, officeUrl('/api/offices/current/portrait'));
+            }
             const stationDropdown = document.getElementById('vPoliceStation');
             stationDropdown.options.length = 1;
             stations.forEach(station => {
@@ -1171,11 +1170,15 @@
             if (scope.reportingAuthority) office.title = 'Reports to ' + scope.reportingAuthority;
 
             const portrait = profile.querySelector('.masthead-portrait');
-            portrait.setAttribute('aria-label', scope.portraitAvailable ? scope.officerName : 'Default Commissioner portrait');
+            portrait.style.removeProperty('background');
+            portrait.setAttribute('aria-label', 'Default Commissioner portrait');
             if (scope.portraitAvailable) {
-                portrait.style.background = 'url("' + portraitUrl + '") center / cover no-repeat';
-            } else {
-                portrait.style.removeProperty('background');
+                const image = new Image();
+                image.onload = () => {
+                    portrait.style.background = 'url("' + portraitUrl + '") center / cover no-repeat';
+                    portrait.setAttribute('aria-label', scope.officerName);
+                };
+                image.src = portraitUrl;
             }
 
     }

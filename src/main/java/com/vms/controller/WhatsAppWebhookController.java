@@ -88,7 +88,8 @@ public class WhatsAppWebhookController {
     @GetMapping("/meta/webhook")
     public String verifyMeta(@RequestParam("hub.mode") String mode, @RequestParam("hub.verify_token") String token,
                              @RequestParam("hub.challenge") String challenge) {
-        if (!"subscribe".equals(mode) || meta.verifyToken().isBlank() || !equal(meta.verifyToken(), token)) {
+        var callback = meta.callback();
+        if (!"subscribe".equals(mode) || callback.verifyToken().isBlank() || !equal(callback.verifyToken(), token)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         return challenge;
@@ -98,17 +99,18 @@ public class WhatsAppWebhookController {
     @PostMapping(value = "/meta/webhook", consumes = "application/json")
     public void metaCallback(@RequestHeader(value = "X-Hub-Signature-256", defaultValue = "") String signature,
                              @RequestBody byte[] body) throws IOException, GeneralSecurityException {
-        if (meta.appSecret().isBlank()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        var callback = meta.callback();
+        if (callback.appSecret().isBlank()) throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(meta.appSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+        mac.init(new SecretKeySpec(callback.appSecret().getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
         if (!equal("sha256=" + HexFormat.of().formatHex(mac.doFinal(body)), signature)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
         for (JsonNode entry : json.readTree(body).path("entry")) {
             for (JsonNode change : entry.path("changes")) {
                 JsonNode value = change.path("value");
-                if (!"messages".equals(change.path("field").asText()) || meta.phoneId().isBlank()
-                        || !meta.phoneId().equals(value.path("metadata").path("phone_number_id").asText())) continue;
+                if (!"messages".equals(change.path("field").asText()) || callback.phoneId().isBlank()
+                        || !callback.phoneId().equals(value.path("metadata").path("phone_number_id").asText())) continue;
                 for (JsonNode status : value.path("statuses")) {
                     outbox.delivery(Name.META, status.path("id").asText(), status.path("status").asText(),
                             callbackJob(status.path("biz_opaque_callback_data").asText(), "vms-"));
@@ -134,10 +136,11 @@ public class WhatsAppWebhookController {
             }
             parameters.remove("job");
         }
-        if (twilio.getAuthToken().isBlank() || signature == null) {
+        String authToken = twilio.getAuthToken();
+        if (authToken.isBlank() || signature == null) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
-        var validator = new RequestValidator(twilio.getAuthToken());
+        var validator = new RequestValidator(authToken);
         String endpoint = query == null ? path : path + "?" + query;
         if (callbackBases.stream().noneMatch(base -> validator.validate(base + endpoint, parameters, signature))) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);

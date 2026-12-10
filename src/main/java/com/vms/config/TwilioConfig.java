@@ -1,21 +1,23 @@
 package com.vms.config;
 
-import org.springframework.beans.factory.annotation.Value;
+import com.vms.service.WhatsAppCredentials;
+import com.vms.service.WhatsAppProvider.Name;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
 public class TwilioConfig {
+    private final WhatsAppCredentials credentials;
 
-    @Value("${vms.messaging.account-sid}")
-    private String accountSid;
+    public TwilioConfig(WhatsAppCredentials credentials) {
+        this.credentials = credentials;
+    }
 
-    @Value("${vms.messaging.auth-token}")
-    private String authToken;
+    public record Values(String accountSid, String authToken, String sender, String template) {}
 
-    @Value("${vms.messaging.whatsapp-number}")
-    private String whatsappNumber;
+    public Values current() {
+        var values = credentials.current(Name.TWILIO);
+        return new Values(values.get("accountSid"), values.get("authToken"), values.get("sender"), values.get("template"));
+    }
 
-    public String getAccountSid() { return accountSid; }
-    public String getAuthToken() { return authToken; }
-    public String getWhatsappNumber() { return whatsappNumber; }
+    public String getAuthToken() { return current().authToken(); }
 }

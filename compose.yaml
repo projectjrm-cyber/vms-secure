@@ -20,6 +20,7 @@ services:
       VMS_LOCAL_DB_USERNAME: ${VMS_LOCAL_DB_USERNAME:?set VMS_LOCAL_DB_USERNAME in .env.local}
       VMS_LOCAL_DB_PASSWORD: ${VMS_LOCAL_DB_PASSWORD:?set VMS_LOCAL_DB_PASSWORD in .env.local}
       VMS_LOCAL_UPLOAD_DIR: /var/lib/vms/attachments
+      VMS_WHATSAPP_CONFIG_KEY: ${VMS_WHATSAPP_CONFIG_KEY:-}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

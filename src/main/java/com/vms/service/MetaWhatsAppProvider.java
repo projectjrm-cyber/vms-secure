@@ -4,53 +4,33 @@ import java.net.http.HttpRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class MetaWhatsAppProvider implements WhatsAppProvider {
     private final WhatsAppHttp http;
-    private final String token;
-    private final String phoneId;
-    private final String businessId;
-    private final String version;
-    private final String template;
-    private final String language;
-    private final String appSecret;
-    private final String verifyToken;
+    private final WhatsAppCredentials credentials;
 
-    MetaWhatsAppProvider(WhatsAppHttp http, @Value("${VMS_META_ACCESS_TOKEN:}") String token,
-                         @Value("${VMS_META_PHONE_ID:}") String phoneId,
-                         @Value("${VMS_META_BUSINESS_ID:}") String businessId,
-                         @Value("${VMS_META_GRAPH_VERSION:}") String version,
-                         @Value("${VMS_META_TEMPLATE:}") String template,
-                         @Value("${VMS_META_LANGUAGE:en_US}") String language,
-                         @Value("${VMS_META_APP_SECRET:}") String appSecret,
-                         @Value("${VMS_META_VERIFY_TOKEN:}") String verifyToken) {
+    MetaWhatsAppProvider(WhatsAppHttp http, WhatsAppCredentials credentials) {
         this.http = http;
-        this.token = token;
-        this.phoneId = phoneId;
-        this.businessId = businessId;
-        this.version = version;
-        this.template = template;
-        this.language = language;
-        this.appSecret = appSecret;
-        this.verifyToken = verifyToken;
+        this.credentials = credentials;
     }
 
     public Name name() { return Name.META; }
 
     public boolean configured() {
-        return !token.isBlank() && !appSecret.isBlank() && !verifyToken.isBlank()
-                && phoneId.matches("[0-9]+") && businessId.matches("[0-9]+")
-                && version.matches("v[0-9]+[.][0-9]+")
-                && template.matches("[a-z0-9_]+") && language.matches("[a-zA-Z_]+");
+        var values = credentials.current(Name.META);
+        return !values.get("accessToken").isBlank() && !values.get("appSecret").isBlank() && !values.get("verifyToken").isBlank()
+                && values.get("phoneId").matches("[0-9]+") && values.get("businessId").matches("[0-9]+")
+                && values.get("version").matches("v[0-9]+[.][0-9]+")
+                && values.get("template").matches("[a-z0-9_]+") && values.get("language").matches("[a-zA-Z_]+");
     }
 
     public void validate() throws Exception {
-        http.send(request(phoneId + "?fields=id"));
-        for (var item : http.send(request(businessId + "/message_templates?name=" + template)).path("data")) {
-            if (template.equals(item.path("name").asText()) && language.equals(item.path("language").asText())
+        var values = credentials.current(Name.META);
+        http.send(request(values.get("phoneId") + "?fields=id", values));
+        for (var item : http.send(request(values.get("businessId") + "/message_templates?name=" + values.get("template"), values)).path("data")) {
+            if (values.get("template").equals(item.path("name").asText()) && values.get("language").equals(item.path("language").asText())
                     && "APPROVED".equals(item.path("status").asText())) {
                 return;
             }
@@ -59,6 +39,7 @@ public class MetaWhatsAppProvider implements WhatsAppProvider {
     }
 
     public String send(String recipient, String officeTemplate, List<String> variables, long jobId) throws Exception {
+        var values = credentials.current(Name.META);
         List<Map<String, Object>> components = new ArrayList<>();
         if (variables.size() > 9) {
             components.add(Map.of("type", "header", "parameters", List.of(
@@ -73,18 +54,22 @@ public class MetaWhatsAppProvider implements WhatsAppProvider {
         }
         var body = Map.of("messaging_product", "whatsapp", "to", recipient.substring(1), "type", "template",
                 "biz_opaque_callback_data", "vms-" + jobId,
-                "template", Map.of("name", template, "language", Map.of("code", language), "components", components));
-        var response = http.send(request(phoneId + "/messages").header("Content-Type", "application/json")
+                "template", Map.of("name", values.get("template"), "language", Map.of("code", values.get("language")), "components", components));
+        var response = http.send(request(values.get("phoneId") + "/messages", values).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(http.json.writeValueAsString(body))));
         return http.messageId(response.path("messages").path(0).path("id"));
     }
 
-    public String appSecret() { return appSecret; }
-    public String verifyToken() { return verifyToken; }
-    public String phoneId() { return phoneId; }
 
-    private HttpRequest.Builder request(String path) {
-        return http.request("https://graph.facebook.com/" + version + "/" + path)
-                .header("Authorization", "Bearer " + token);
+    public record Callback(String appSecret, String verifyToken, String phoneId) {}
+
+    public Callback callback() {
+        var values = credentials.current(Name.META);
+        return new Callback(values.get("appSecret"), values.get("verifyToken"), values.get("phoneId"));
+    }
+
+    private HttpRequest.Builder request(String path, Map<String, String> values) {
+        return http.request("https://graph.facebook.com/" + values.get("version") + "/" + path)
+                .header("Authorization", "Bearer " + values.get("accessToken"));
     }
 }

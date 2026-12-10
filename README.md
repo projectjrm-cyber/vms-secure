@@ -90,6 +90,10 @@ Open **Manage Officers → Settings** as Super Admin. The global setting is init
 
 ## Runtime configuration and secrets
 
+To manage Twilio and Meta credentials from **Settings**, supply `VMS_WHATSAPP_CONFIG_KEY` as a base64-encoded 32-byte random key. Keep it in Secrets Manager and inject it when starting the AWS service. Use the same key on every application instance that shares the database. Keep a recoverable copy of the key with the database recovery plan. Existing environment credentials remain usable until a provider is configured through Settings.
+
+After deploying this release and applying Flyway V15, a Super Admin can select **Yes**, choose a provider, fill in its configuration, and save. Leave existing fields blank to retain their values. Stored values are encrypted with AES-GCM and are never returned to the screen. Production validates the candidate before saving. Subsequent sends and signed callback checks read the current configuration, so a successful save needs no build or restart. Submissions already in progress may finish with the old configuration. Coordinate signing-secret changes with the provider because callbacks signed with the retired secret will fail signature validation. Changing the encryption key itself requires migrating the stored ciphertext first.
+
 Copy the [local example](.env.local.example) or [production example](.env.prod.example) when configuring your environment. Omit unused empty assignments. Spring reads process environment variables. The files are examples, and Java does not source them automatically.
 
 | Purpose | Settings |

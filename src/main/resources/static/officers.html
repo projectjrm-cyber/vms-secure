@@ -206,12 +206,34 @@
     </label>
     <label class="grid gap-2 text-sm font-bold text-slate-600">
       WhatsApp Provider
-      <select name="provider" class="cyber-input rounded-xl p-3">
+      <select name="provider" disabled class="cyber-input rounded-xl p-3">
         <option value="TWILIO">Twilio</option>
         <option value="META">Meta WhatsApp Cloud API</option>
       </select>
     </label>
     <button type="submit" class="btn-primary px-4 py-3 rounded-xl text-sm font-bold">Save Settings</button>
+    <section id="whatsappProviderPanel" class="w-full overflow-hidden rounded-xl border border-slate-200" hidden>
+      <header class="flex flex-wrap items-center justify-between gap-3 bg-indigo-50 px-4 py-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <span id="whatsappProviderMark" class="rounded-md bg-white px-2 py-1 text-sm font-extrabold text-blue-700" aria-hidden="true"></span>
+          <h3 id="whatsappProviderTitle" class="text-sm font-extrabold text-[#0f1f4b]">WhatsApp Provider Configuration</h3>
+          <span id="whatsappProviderState" class="rounded-full bg-green-100 px-2.5 py-1 text-xs font-bold text-green-800" hidden>Active</span>
+        </div>
+        <button id="whatsappTestConnection" type="button" class="rounded-lg border border-blue-700 bg-white px-3 py-2 text-sm font-bold text-blue-800 disabled:opacity-50">Test Connection</button>
+      </header>
+      <div class="grid gap-4 p-4">
+        <fieldset id="whatsappProviderCredentials" class="items-start gap-3 sm:grid-cols-2 xl:grid-cols-4" hidden></fieldset>
+        <div class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+          <label class="grid gap-2 text-sm font-bold text-slate-700">
+            Webhook Callback URL
+            <input id="whatsappCallbackUrl" readonly class="cyber-input min-w-0 rounded-xl p-3 font-normal">
+          </label>
+          <button id="whatsappCopyCallback" type="button" class="rounded-lg border border-blue-700 px-3 py-2 text-sm font-bold text-blue-800">Copy URL</button>
+          <a id="whatsappManageTemplates" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-blue-700 px-3 py-2 text-sm font-bold text-blue-800">Manage Templates</a>
+        </div>
+        <p id="whatsappProviderHelp" class="rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700"></p>
+      </div>
+    </section>
     <p id="whatsappSettingsStatus" class="w-full text-sm text-slate-600" role="status"></p>
   </form>
 </section>
@@ -497,6 +519,6 @@
 </script>
 <script src="/tenure-management.js?v=active-offices"></script>
 <script src="/officer-organization.js?v=office-activity-permissions"></script>
-<script src="/whatsapp-settings.js"></script>
+<script src="/whatsapp-settings.js?v=required-provider-fields"></script>
 </body>
 </html>
